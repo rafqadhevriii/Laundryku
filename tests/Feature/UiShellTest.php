@@ -8,6 +8,7 @@ use Tests\TestCase;
 
 class UiShellTest extends TestCase {
  use RefreshDatabase,PaymentFixtures;
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);}
  public function test_login_uses_local_assets_and_preserves_invalid_username_with_associated_errors():void {
   $this->get(route('login'))->assertOk()->assertSee('favicon.svg')->assertSee('/build/assets/',false)->assertSee('autocomplete="current-password"',false);
   $response=$this->from(route('login'))->post(route('login.store'),['username'=>'tidak-ada','password'=>'test-password']);
@@ -21,6 +22,7 @@ class UiShellTest extends TestCase {
   $this->assertDatabaseCount('users',0);
  }
  public function test_owner_navigation_contains_existing_routes_and_active_page_indicator():void {
+  config()->set('features.multi_branch',true);
   $this->paymentFixtures();
   $response=$this->actingAs($this->owner)->get(route('owner.reconciliation.index'))->assertOk()->assertSee('aria-current="page"',false)->assertSee('aria-controls="mobile-navigation"',false);
   foreach(['owner.reports.index','owner.operational.index','owner.reconciliation.index','owner.audit.index','owner.services.index','owner.cashiers.index'] as $route)$response->assertSee(route($route),false);

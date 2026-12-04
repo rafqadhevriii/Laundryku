@@ -10,6 +10,12 @@ class ProfileSettingsTest extends TestCase
 {
     use RefreshDatabase, PaymentFixtures;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set('features.multi_branch', true);
+    }
+
     public function test_guests_must_log_in_before_accessing_profile(): void
     {
         $this->get('/profile')->assertRedirect(route('login'));

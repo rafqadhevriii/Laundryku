@@ -366,6 +366,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .payment-amount p { font-size:12px; color:var(--muted); margin-bottom:8px; }
 .payment-amount strong { font-size:27px; color:var(--navy); }
 .payment-form .field, .payment-decisions .field { margin-bottom:16px; }
+.qris-panel { background:#fcfeff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; text-align:center; }
+.qris-panel .qris-title { font-weight:600; color:var(--navy); margin-bottom:10px; }
+.qris-panel .qris-image { display:block; width:100%; max-width:220px; height:auto; margin:0 auto 10px; image-rendering:auto; }
+.qris-panel .qris-warning { font-size:12px; font-weight:600; color:#972a3b; border-top:1px solid var(--line); padding-top:10px; margin:0; }
 .payment-form .field:first-child label { margin-top:0; }
 .payment-decisions { display:grid; gap:24px; }
 .payment-decisions form + form { border-top:1px solid var(--line); padding-top:10px; }

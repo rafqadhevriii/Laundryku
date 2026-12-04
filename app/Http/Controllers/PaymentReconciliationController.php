@@ -62,6 +62,9 @@ class PaymentReconciliationController extends Controller {
     if($shift->branch_id!==$p->order->branch_id)throw ValidationException::withMessages(['cash_shift_id'=>'Shift harus berasal dari cabang pesanan.']);
     if($shift->status!=='open')throw ValidationException::withMessages(['cash_shift_id'=>'Shift sudah ditutup/ditinjau. Saldo final tidak boleh diubah; gunakan keputusan historis belum teralokasi jika atribusi tidak dapat diselesaikan.']);
     if(!$p->paid_at || $p->paid_at->lt($shift->opened_at) || $p->paid_at->gt(now()))throw ValidationException::withMessages(['cash_shift_id'=>'Waktu pembayaran harus berada dalam periode shift terbuka.']);
+    $cashTotal=$shift->paidCashPayments()->selectRaw('COALESCE(SUM(amount),0) AS total')->lockForUpdate()->first()->total;
+    $expected=\Brick\Math\BigDecimal::of($shift->opening_cash)->plus($cashTotal)->plus($p->amount);
+    if($expected->isGreaterThan('999999999999.99'))throw ValidationException::withMessages(['cash_shift_id'=>'Pengaitan pembayaran membuat saldo shift melampaui batas nominal.']);
    }
    $before=$p->only(['reconciliation_status','cash_shift_id','status','amount','method']);
    $p->update(['cash_shift_id'=>$shift?->id,'reconciliation_status'=>$shift?'assigned':'unallocated',

@@ -51,11 +51,12 @@ Route::middleware(['auth','branch.context'])->group(function(){
  Route::patch('/orders/{order}/status',[OrderController::class,'updateStatus'])->name('orders.status');
  Route::post('/orders/{order}/payment/retry',[PaymentController::class,'retry'])->name('payments.retry');
  Route::post('/orders/{order}/payment',[PaymentController::class,'store'])->name('payments.store');
- Route::middleware('role:owner')->group(function(){
-  Route::patch('/orders/{order}/payment/confirm',[PaymentController::class,'confirm'])->name('payments.confirm');
-  Route::patch('/orders/{order}/payment/reject',[PaymentController::class,'reject'])->name('payments.reject');
- });
+ Route::get('/orders/{order}/payment/attempts/{attempt}/proof',[PaymentController::class,'proof'])->name('payments.proof');
+ Route::patch('/orders/{order}/payment/confirm',[PaymentController::class,'confirm'])->name('payments.confirm');
+ Route::patch('/orders/{order}/payment/reject',[PaymentController::class,'reject'])->name('payments.reject');
  Route::middleware('role:owner')->prefix('owner')->name('owner.')->group(function(){
+  Route::get('/qris',[\App\Http\Controllers\QrisSettingController::class,'edit'])->name('qris.edit');
+  Route::patch('/qris',[\App\Http\Controllers\QrisSettingController::class,'update'])->name('qris.update');
   Route::get('/payment-reconciliation',[\App\Http\Controllers\PaymentReconciliationController::class,'index'])->name('reconciliation.index');
   Route::patch('/payment-reconciliation/{payment}',[\App\Http\Controllers\PaymentReconciliationController::class,'update'])->name('reconciliation.update');
   Route::get('/audit-logs',[AuditLogController::class,'index'])->name('audit.index');

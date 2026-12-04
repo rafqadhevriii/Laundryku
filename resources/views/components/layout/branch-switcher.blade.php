@@ -1,5 +1,7 @@
 <div class="topbar-branch">
-@if(auth()->user()->isOwner())
+@if(auth()->user()->isOwner() && !config('features.multi_branch'))
+<div class="branch-coming-soon"><x-ui.icon name="building"/><span><small>Lokasi kerja: {{ $activeBranchId===null?'Belum tersedia':$activeBranchLabel }}</small><strong>Cabang lain: Segera hadir</strong></span></div>
+@elseif(auth()->user()->isOwner())
 <form method="POST" action="{{ route('active-branch.update') }}" class="branch-switcher">@csrf
 <input type="hidden" name="return_route" value="{{ $branchReturnRoute }}">
 <label for="active-branch">Cabang aktif</label>

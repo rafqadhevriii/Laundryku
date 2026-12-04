@@ -26,7 +26,7 @@ Metode: Black Box Testing, menguji input, tindakan pengguna, dan keluaran tanpa 
 | BB-10 | Pesanan | Kasir | Coba tandai sudah diambil sebelum lunas | Sistem menolak perubahan status | Belum diuji | Belum diuji |
 | BB-11 | Pembayaran | Kasir | Buka shift sendiri, lalu bayar tunai penuh | Pembayaran lunas dan terhubung ke shift penerima | Belum diuji | Belum diuji |
 | BB-12 | Pembayaran | Kasir | Manipulasi nominal request menjadi lebih kecil | Nominal tersimpan tetap total pesanan dari server, tidak menerima pembayaran sebagian | Belum diuji | Belum diuji |
-| BB-13 | Pembayaran digital | Kasir/Pemilik | Ajukan transfer/QRIS, lalu konfirmasi oleh pemilik | Menunggu konfirmasi lalu lunas setelah disetujui | Belum diuji | Belum diuji |
+| BB-13 | Pembayaran digital | Kasir/Pemilik | Ajukan transfer dengan foto atau QRIS, lalu periksa mutasi penerima dan konfirmasi dengan catatan verifikasi | Pengajuan tetap pending; lunas hanya sesudah dana masuk diperiksa. Kasir pencatat pengajuan terbaru pada cabang terkait atau Pemilik boleh mengonfirmasi; audit mencatat aktor dan catatan verifikasi | Belum diuji | Belum diuji |
 | BB-14 | Pembayaran | Kasir | Coba membuat pembayaran kedua pada pesanan lunas | Pembayaran ganda dicegah | Belum diuji | Belum diuji |
 | BB-15 | Nota | Kasir | Buka nota pesanan | Nomor, pelanggan, layanan, total, dan status tampil benar | Belum diuji | Belum diuji |
 | BB-16 | Shift | Kasir | Buka shift dengan saldo awal valid | Shift aktif tercatat | Belum diuji | Belum diuji |
@@ -55,7 +55,7 @@ Untuk pelaksanaan manual tetap gunakan data sintetis pada laundryku_blackbox, bu
 | BB-32 | Rekonsiliasi/shift | Pemilik/Kasir | Tandai historis belum teralokasi dengan alasan, lalu tutup shift | Tidak lagi memblokir; tidak masuk kas shift; tetap ada pada ringkasan/laporan keputusan dan pendapatan | Belum diuji manual | Belum diuji manual |
 | BB-33 | Rekonsiliasi/shift | Kasir | Tutup shift saat ada historis relevan belum ditinjau | Tetap diblokir sampai setiap historis ditinjau | Belum diuji manual | Belum diuji manual |
 | BB-34 | Rekonsiliasi/shift | Dua Kasir/Pemilik | Alokasikan satu historis ke satu dari dua shift tumpang tindih, tutup keduanya | Hanya shift tujuan menerima nominal; pendapatan tidak bertambah dua kali | Belum diuji manual | Belum diuji manual |
-| BB-35 | Retry digital | Kasir | Buka rejected, lihat alasan, ajukan ulang transfer/QRIS dengan referensi baru | Pending; jumlah tetap total; alasan/referensi lama tetap terlihat; kasir tidak dapat mengonfirmasi | Belum diuji manual | Belum diuji manual |
+| BB-35 | Retry digital | Kasir | Buka rejected, lihat alasan, ajukan ulang transfer dengan foto baru atau QRIS dengan referensi baru | Pending; jumlah tetap total; alasan/referensi dan foto percobaan lama tetap tersimpan; Kasir boleh mengonfirmasi hanya setelah dana masuk diperiksa dengan catatan verifikasi | Belum diuji manual | Belum diuji manual |
 | BB-36 | Retry digital | Kasir/Pemilik | Kirim ulang retry ketika pending/paid atau coba metode tunai | Ditolak tanpa pembayaran/percobaan tambahan; endpoint lama mengikuti aturan sama | Belum diuji manual | Belum diuji manual |
 | BB-37 | Retry digital | Kasir A/Pemilik | Coba retry cabang B oleh Kasir A; coba usaha lain oleh Pemilik | Ditolak; Pemilik masih bisa retry cabang lain dalam usaha sendiri | Belum diuji manual | Belum diuji manual |
 | BB-38 | Retry/riwayat | Kasir/Pemilik | Tolak → retry → tolak → retry → konfirmasi | Semua percobaan/referensi/alasan tetap tersimpan; hanya percobaan terakhir lunas; pendapatan sekali | Belum diuji manual | Belum diuji manual |
@@ -80,6 +80,24 @@ Untuk pengujian manual gunakan hanya fixture sintetis pada laundryku_blackbox (l
 | BB-50 | Saldo final | Kasir/Pemilik | Saldo awal 100000 + linked cash/paid 40000, tutup dengan 138000 lalu review | expected_cash final Rp140000, difference -Rp2000, review tidak menghitung ulang; ringkasan sementara diganti angka final | Belum diuji manual | Belum diuji manual |
 | BB-51 | Saldo saat muat | Kasir | Buka halaman shift, terima pembayaran baru, muat ulang; tutup tanpa memakai angka lama di halaman | Tampilan baru mengikuti pembayaran terbaru; close selalu menghitung ulang setelah lock, tidak mempercayai saldo dari klien | Belum diuji manual | Belum diuji manual |
 | BB-52 | Peran/cabang & mobile | Dua Kasir/Pemilik | Buka shift sendiri/akun lain, Pemilik Semua Cabang lalu pilih A/B; ulangi pada ponsel | Kasir hanya melihat shift miliknya; Pemilik mengikuti cabang aktif, Semua Cabang tetap gabungan; label saldo/minimum terbaca dengan keyboard/mobile | Belum diuji manual | Belum diuji manual |
+
+## Tambahan skenario pembayaran satu toko (belum diuji manual)
+
+Studi kasus saat ini satu toko. Dua cabang dan usaha asing pada fixture pengujian hanya untuk menguji pembatasan akses yang sudah ada, bukan permintaan konfigurasi QRIS per cabang. Gunakan gambar QRIS uji yang disediakan Pemilik; jangan mencetak atau memindai QR pembayaran nyata untuk membuat transaksi uji tanpa izin.
+
+| ID | Modul | Peran | Langkah / data uji | Hasil yang diharapkan | Hasil aktual | Status |
+|---|---|---|---|---|---|---|
+| BB-53 | QRIS usaha | Pemilik/Kasir | Pemilik mengunggah QRIS usaha; Kasir mencoba mengubah atau membaca QRIS usaha lain | Satu konfigurasi usaha dapat diubah Pemilik saja; Kasir dan usaha lain tidak dapat mengubahnya | Belum diuji manual | Belum diuji manual |
+| BB-54 | Nota QRIS | Kasir | Catat QRIS pending; buka/cetak nota 58 dan 80 mm, lalu bandingkan nota transfer, tunai, QRIS paid/rejected | Hanya nota QRIS pending menampilkan QRIS usaha dan peringatan belum lunas; total dari pesanan; ukuran cetak terbaca | Belum diuji manual | Belum diuji manual |
+| BB-55 | QRIS belum diatur | Kasir | Buka nota QRIS pending sebelum gambar usaha dikonfigurasi | Tidak ada gambar/kode palsu; petunjuk meminta Pemilik mengatur QRIS, tanpa menyatakan pembayaran lunas | Belum diuji manual | Belum diuji manual |
+| BB-56 | Bukti transfer | Kasir | Ajukan transfer tanpa foto, dengan file bukan gambar, lalu dengan JPG/PNG/WebP yang sah | Pengajuan tanpa foto/berkas salah ditolak; foto sah tersimpan privat dan status tetap pending | Belum diuji manual | Belum diuji manual |
+| BB-57 | Riwayat transfer | Kasir/Pemilik | Tolak transfer berbukti, ajukan ulang transfer dengan foto baru, buka kedua bukti dari riwayat | Kedua foto dan alasan lama tetap tersedia sesuai percobaannya; satu pembayaran per pesanan | Belum diuji manual | Belum diuji manual |
+| BB-58 | Verifikasi dana | Kasir/Pemilik | Coba konfirmasi tanpa catatan dan hanya dengan foto/scan; lalu periksa penerimaan pada mutasi merchant/rekening dan isi catatan | Tanpa catatan ditolak; foto/scan tidak otomatis lunas; hanya setelah pemeriksaan dana masuk boleh konfirmasi, aktor dan catatan tercatat dalam audit | Belum diuji manual | Belum diuji manual |
+| BB-59 | Isolasi bukti | Kasir A/Pemilik usaha lain | Coba buka URL bukti milik pesanan cabang/usaha lain atau ID percobaan lain | Bukti tidak terbuka; isi dan path berkas tidak dipublikasikan pada nota | Belum diuji manual | Belum diuji manual |
+| BB-60 | Wewenang dalam satu cabang | Dua Kasir satu cabang/Pemilik | Kasir A mengajukan QRIS, Kasir B mencoba konfirmasi dan tolak, Pemilik mencoba konfirmasi dengan catatan | Kasir B tidak dapat memutus atau melihat form keputusan; Pemilik tetap boleh mengonfirmasi setelah memeriksa dana masuk, dengan catatan dan audit | Belum diuji manual | Belum diuji manual |
+| BB-61 | Gagal simpan QRIS | Pemilik | Simulasikan kegagalan tulis storage setelah QRIS awal tersimpan | Penggantian gagal dengan pesan validasi; QRIS lama tetap muncul; tidak ada audit perubahan sukses yang palsu | Belum diuji manual | Belum diuji manual |
+| BB-62 | Batas alur digital | Kasir | Coba menolak pembayaran tunai historis berstatus pending melalui URL keputusan digital | Penolakan ditolak; status dan audit tidak berubah | Belum diuji manual | Belum diuji manual |
+| BB-63 | Validasi foto | Kasir | Ajukan transfer dengan berkas JPEG/PNG yang rusak walau ekstensi dan header sesuai | Pengajuan ditolak; tidak membuat pembayaran atau bukti baru | Belum diuji manual | Belum diuji manual |
 
 ## Hasil otomatis penyempurnaan 2026-11-10 (bukan hasil manual)
 

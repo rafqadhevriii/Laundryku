@@ -20,6 +20,7 @@ class BranchIsolationTest extends TestCase {
  private Service $service;
  protected function setUp():void {
   parent::setUp();
+  config()->set('features.multi_branch',true);
   $this->business=Business::create(['name'=>'Usaha Uji','code'=>'TEST']);
   $this->branchA=Branch::create(['business_id'=>$this->business->id,'name'=>'Cabang A','code'=>'A']);
   $this->branchB=Branch::create(['business_id'=>$this->business->id,'name'=>'Cabang B','code'=>'B']);

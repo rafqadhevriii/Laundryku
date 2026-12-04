@@ -20,15 +20,15 @@ Menangani pembayaran tunai historis dengan cash_shift_id NULL tanpa mengarang at
 
 ## Aturan pengajuan ulang digital ditolak
 1. Kasir hanya dapat mengajukan ulang pembayaran rejected milik pesanan cabang yang ditugaskan dan usaha yang sama. Pemilik dapat mengajukan ulang untuk usaha miliknya.
-2. Pengajuan ulang hanya untuk transfer atau QRIS. Metode dan referensi transaksi dapat diperbarui, tetapi jumlah tetap sama dengan total pesanan.
-3. Status menjadi pending dan harus dikonfirmasi ulang oleh pemilik. Jangan langsung paid.
+2. Pengajuan ulang hanya untuk transfer atau QRIS. Metode dan referensi transaksi dapat diperbarui, tetapi jumlah tetap sama dengan total pesanan. Transfer baru/retry transfer mewajibkan foto tersimpan privat pada `payment_attempts`; data lama tanpa foto tetap bisa ditinjau.
+3. Status menjadi pending. Pemilik usaha atau Kasir cabang terkait yang tercatat sebagai pencatat pembayaran terbaru boleh mengonfirmasi setelah dana benar-benar masuk dan diperiksa, dengan catatan verifikasi serta audit. Kasir lain pada cabang yang sama tidak dapat mengonfirmasi atau menolak pengajuan tersebut. Foto/QRIS saja tidak membuat transaksi lunas. Penolakan melalui alur ini terbatas pada transfer/QRIS pending; pembayaran tunai historis pending tidak diputus melalui alur digital.
 4. Cegah pengajuan ulang bila sudah paid/pending. Gunakan transaksi dan locking untuk mencegah duplikasi.
 5. Jangan menghapus jejak penolakan sebelumnya. Buat audit log dan riwayat percobaan pembayaran (jika perlu model terpisah).
 6. Pastikan tampilan menunjukkan alasan penolakan sebelumnya, opsi pengajuan ulang, dan status baru.
 
 ## Skenario tes wajib
-- Kasir cabang A tidak bisa mengajukan ulang pembayaran cabang B.
-- Kasir bisa mengajukan ulang rejected, tetapi tidak bisa mengonfirmasi sendiri.
+- Kasir cabang A tidak bisa mengajukan ulang atau mengonfirmasi pembayaran cabang B.
+- Kasir bisa mengajukan ulang rejected dengan foto jika transfer; konfirmasi sendiri hanya setelah dana masuk diperiksa, catatan verifikasi wajib, keputusan tercatat dalam audit.
 - Pending/paid tidak bisa diajukan ulang; nominal tidak berubah; riwayat penolakan tetap dapat ditelusuri.
 - Pemilik tidak bisa merekonsiliasi pembayaran dari usaha lain atau ke shift cabang lain.
 - Pembayaran historis tak teralokasi yang sudah ditinjau tidak memblokir shift selamanya, tetapi tidak masuk perhitungan shift.

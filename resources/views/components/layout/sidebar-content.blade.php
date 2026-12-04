@@ -21,10 +21,11 @@
    <x-layout.nav-item route="owner.reconciliation.index" pattern="owner.reconciliation.*" icon="reconcile">Rekonsiliasi</x-layout.nav-item>
   </div>
  </details>
- <details class="nav-group" @if(request()->routeIs('owner.services.*','owner.cashiers.*','owner.audit.*')) open @endif>
+ <details class="nav-group" @if(request()->routeIs('owner.services.*','owner.cashiers.*','owner.qris.*','owner.audit.*')) open @endif>
   <summary class="nav-group-title"><x-ui.icon name="badge"/><span>Pengaturan</span><x-ui.icon name="chevron"/></summary>
   <div class="nav-group-links">
    <x-layout.nav-item route="owner.services.index" pattern="owner.services.*" icon="shirt">Layanan & harga</x-layout.nav-item>
+   <x-layout.nav-item route="owner.qris.edit" pattern="owner.qris.*" icon="wallet">QRIS usaha</x-layout.nav-item>
    <x-layout.nav-item route="owner.cashiers.index" pattern="owner.cashiers.*" icon="users">Akun kasir</x-layout.nav-item>
    <x-layout.nav-item route="owner.audit.index" pattern="owner.audit.*" icon="history">Aktivitas</x-layout.nav-item>
   </div>
