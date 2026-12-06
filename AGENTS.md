@@ -6,10 +6,11 @@ Stack: Laravel 12, Blade, MySQL/MariaDB, Laragon Windows, PHP, Composer, Vite.
 Folder lokal: C:\laragon\www\Laundryku. Antarmuka berbahasa Indonesia.
 
 ## Aturan bisnis yang wajib dijaga
-- Peran Pemilik dan Kasir. Pemilik mengelola beberapa cabang; Kasir hanya mengakses cabang yang ditugaskan. Petugas laundry dan pelanggan tidak perlu login.
+- Peran Pemilik dan Kasir. Studi kasus saat ini satu toko; struktur hak akses cabang tetap dipertahankan untuk pengembangan. Kasir hanya mengakses cabang yang ditugaskan. Petugas laundry dan pelanggan tidak perlu login.
 - Setiap query dan perubahan data harus dibatasi business_id dan branch_id sesuai hak akses.
 - Alur pesanan: diterima, diproses, siap diambil, sudah diambil. Pesanan tidak boleh diambil sebelum lunas.
-- Pembayaran penuh sekali bayar, tunai/transfer/QRIS. Pembayaran digital manual perlu konfirmasi Pemilik; cegah pembayaran ganda.
+- Pembayaran penuh sekali bayar, tunai/transfer/QRIS. Transfer baru dan retry transfer memerlukan foto pada percobaan pembayaran; QRIS statis dikonfigurasi tingkat usaha, bukan per cabang. Foto dan scan QR tidak otomatis melunasi.
+- Kasir cabang terkait boleh mengonfirmasi pembayaran digital rutin, termasuk yang dicatat sendiri, hanya setelah dana masuk diperiksa dan catatan verifikasi serta audit tersimpan. Pemilik menangani pengecualian finansial; cegah pembayaran ganda.
 - Koreksi stok oleh Kasir menunggu persetujuan Pemilik.
 - Shift kasir mencatat saldo awal, saldo akhir, selisih, dan review Pemilik.
 - Catat tindakan sensitif ke audit log. Pertahankan format nota dan laporan.
