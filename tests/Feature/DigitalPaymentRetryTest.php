@@ -2,16 +2,18 @@
 namespace Tests\Feature;
 use App\Models\{AuditLog,Payment,PaymentAttempt};
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\PaymentFixtures;
 use Tests\TestCase;
 
 class DigitalPaymentRetryTest extends TestCase {
  use RefreshDatabase,PaymentFixtures;
- protected function setUp():void {parent::setUp();$this->paymentFixtures();}
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);$this->paymentFixtures();Storage::fake('local');}
  private function rejected($branch=null):Payment {
   return $this->legacy($branch,['method'=>'transfer','status'=>'rejected','paid_at'=>null,'reference'=>'REF-LAMA','notes'=>'Bukti lama tidak cocok']);
  }
- public function test_cashier_retry_preserves_legacy_rejection_and_requires_owner_confirmation():void {
+ public function test_cashier_retry_preserves_legacy_rejection_and_can_confirm_with_verification_note():void {
   $p=$this->rejected();
   $this->actingAs($this->cashier)->get(route('orders.show',$p->order_id))->assertOk()->assertSee('Bukti lama tidak cocok')->assertSee('Ajukan Ulang Pembayaran Digital');
   $this->post(route('payments.retry',$p->order_id),['method'=>'qris','reference'=>'REF-BARU','notes'=>'Bukti baru','amount'=>1,'status'=>'paid'])->assertSessionHasNoErrors()->assertRedirect();
@@ -21,26 +23,32 @@ class DigitalPaymentRetryTest extends TestCase {
   $this->assertDatabaseHas('payment_attempts',['payment_id'=>$p->id,'attempt_number'=>1,'status'=>'rejected','reference'=>'REF-LAMA','rejection_reason'=>'Bukti lama tidak cocok','confirmed_by'=>$this->owner->id]);
   $this->assertDatabaseHas('payment_attempts',['payment_id'=>$p->id,'attempt_number'=>2,'status'=>'pending','reference'=>'REF-BARU','notes'=>'Bukti baru','amount'=>24000]);
   $this->get(route('orders.show',$p->order_id))->assertOk()->assertSee('Bukti lama tidak cocok')->assertSee('REF-LAMA')->assertSee('REF-BARU')->assertSee('Menunggu konfirmasi');
-  $this->patch(route('payments.confirm',$p->order_id))->assertForbidden();
+  $this->patch(route('payments.confirm',$p->order_id))->assertSessionHasErrors('verification_note');
+  $this->assertDatabaseHas('payments',['id'=>$p->id,'status'=>'pending','confirmed_by'=>null]);
   $this->patch(route('orders.status',$p->order_id),['status'=>'picked_up'])->assertSessionHasErrors('status');
-  $this->actingAs($this->owner)->patch(route('payments.confirm',$p->order_id))->assertSessionHasNoErrors()->assertRedirect();
-  $this->assertDatabaseHas('payments',['id'=>$p->id,'status'=>'paid','confirmed_by'=>$this->owner->id]);
+  $note='Dana QRIS telah masuk pada mutasi merchant.';
+  $this->patch(route('payments.confirm',$p->order_id),['verification_note'=>$note])->assertSessionHasNoErrors()->assertRedirect();
+  $this->assertDatabaseHas('payments',['id'=>$p->id,'status'=>'paid','confirmed_by'=>$this->cashier->id]);
   $this->assertDatabaseHas('payment_attempts',['payment_id'=>$p->id,'attempt_number'=>1,'status'=>'rejected']);
-  $this->assertDatabaseHas('payment_attempts',['payment_id'=>$p->id,'attempt_number'=>2,'status'=>'paid']);
+  $this->assertDatabaseHas('payment_attempts',['payment_id'=>$p->id,'attempt_number'=>2,'status'=>'paid','confirmed_by'=>$this->cashier->id,'verification_note'=>$note]);
   $audit=AuditLog::where('action','payment.retried')->sole();
   $this->assertSame('Bukti lama tidak cocok',$audit->details['before']['notes']);
   $this->assertSame('pending',$audit->details['after']['status']);
-  $this->get(route('owner.reports.index'))->assertViewHas('totalRevenue',fn($v)=>(float)$v===24000.0);
+  $this->assertSame($note,AuditLog::where('action','payment.confirmed')->sole()->details['verification_note']);
+  $this->actingAs($this->owner)->get(route('owner.reports.index'))->assertViewHas('totalRevenue',fn($v)=>(float)$v===24000.0);
  }
  public function test_pending_paid_and_repeated_retry_requests_do_not_duplicate_payment_or_attempts():void {
   $p=$this->rejected();
-  $this->actingAs($this->cashier)->post(route('payments.retry',$p->order_id),['method'=>'transfer'])->assertSessionHasNoErrors()->assertRedirect();
+  $this->actingAs($this->cashier)->post(route('payments.retry',$p->order_id),['method'=>'transfer','proof'=>UploadedFile::fake()->image('retry.png')])->assertSessionHasNoErrors()->assertRedirect();
+  $proof=PaymentAttempt::where('payment_id',$p->id)->where('attempt_number',2)->sole()->proof_path;
+  $this->assertNotEmpty($proof);
+  Storage::disk('local')->assertExists($proof);
   foreach(['payments.retry','payments.store'] as $route){
    $this->post(route($route,$p->order_id),['method'=>'qris'])->assertSessionHasErrors('method');
   }
   $this->assertDatabaseCount('payment_attempts',2);
-  $this->actingAs($this->owner)->patch(route('payments.confirm',$p->order_id))->assertSessionHasNoErrors()->assertRedirect();
-  $this->post(route('payments.retry',$p->order_id),['method'=>'transfer'])->assertSessionHasErrors('method');
+  $this->actingAs($this->owner)->patch(route('payments.confirm',$p->order_id),['verification_note'=>'Transfer telah masuk pada rekening usaha.'])->assertSessionHasNoErrors()->assertRedirect();
+  $this->post(route('payments.retry',$p->order_id),['method'=>'transfer','proof'=>UploadedFile::fake()->image('duplicate.png')])->assertSessionHasErrors('method');
   $this->assertDatabaseCount('payment_attempts',2);
   $this->assertDatabaseCount('payments',1);
   $this->assertSame(1,AuditLog::where('action','payment.retried')->count());
@@ -56,13 +64,16 @@ class DigitalPaymentRetryTest extends TestCase {
  }
  public function test_repeated_rejections_keep_all_attempts_references_notes_and_reasons():void {
   $order=$this->makeOrder();
-  $this->actingAs($this->cashier)->post(route('payments.store',$order->id),['method'=>'transfer','reference'=>'REF-1','notes'=>'Catatan pertama'])->assertSessionHasNoErrors()->assertRedirect();
+  $this->actingAs($this->cashier)->post(route('payments.store',$order->id),['method'=>'transfer','reference'=>'REF-1','notes'=>'Catatan pertama','proof'=>UploadedFile::fake()->image('first.png')])->assertSessionHasNoErrors()->assertRedirect();
+  $firstProof=Payment::where('order_id',$order->id)->sole()->attempts()->sole()->proof_path;
+  $this->assertNotEmpty($firstProof);
+  Storage::disk('local')->assertExists($firstProof);
   foreach([1,2] as $number){
    $this->actingAs($this->owner)->patch(route('payments.reject',$order->id),['notes'=>'Penolakan '.$number])->assertSessionHasNoErrors()->assertRedirect();
    $this->actingAs($this->cashier)->post(route('payments.retry',$order->id),['method'=>'qris','reference'=>'REF-'.($number+1)])->assertSessionHasNoErrors()->assertRedirect();
   }
   $payment=Payment::where('order_id',$order->id)->sole();
-  $this->assertDatabaseHas('payment_attempts',['payment_id'=>$payment->id,'attempt_number'=>1,'reference'=>'REF-1','notes'=>'Catatan pertama','rejection_reason'=>'Penolakan 1','status'=>'rejected']);
+  $this->assertDatabaseHas('payment_attempts',['payment_id'=>$payment->id,'attempt_number'=>1,'reference'=>'REF-1','notes'=>'Catatan pertama','proof_path'=>$firstProof,'rejection_reason'=>'Penolakan 1','status'=>'rejected']);
   $this->assertDatabaseHas('payment_attempts',['payment_id'=>$payment->id,'attempt_number'=>2,'reference'=>'REF-2','rejection_reason'=>'Penolakan 2','status'=>'rejected']);
   $this->assertDatabaseHas('payment_attempts',['payment_id'=>$payment->id,'attempt_number'=>3,'reference'=>'REF-3','status'=>'pending']);
   $this->assertDatabaseCount('payments',1);
@@ -78,7 +89,7 @@ class DigitalPaymentRetryTest extends TestCase {
     $this->actingAs($user)->post(route($route,$p->order_id),['method'=>'cash','cash_shift_id'=>$shift->id])->assertSessionHasErrors('method');
    }
   }
-  $this->post(route('payments.retry',$this->makeOrder()->id),['method'=>'transfer'])->assertSessionHasErrors('method');
+  $this->post(route('payments.retry',$this->makeOrder()->id),['method'=>'transfer','proof'=>UploadedFile::fake()->image('unneeded.png')])->assertSessionHasErrors('method');
   $this->assertDatabaseHas('payments',['id'=>$p->id,'status'=>'rejected','reference'=>'REF-LAMA']);
   $this->assertDatabaseCount('payment_attempts',0);
  }
@@ -94,8 +105,14 @@ class DigitalPaymentRetryTest extends TestCase {
  }
  public function test_owner_can_retry_other_branch_of_same_business_but_retry_does_not_enter_cash_shift():void {
   $p=$this->rejected($this->otherBranch);$shift=$this->makeShift($this->otherCashier);
-  $this->actingAs($this->owner)->post(route('payments.retry',$p->order_id),['method'=>'transfer','cash_shift_id'=>$shift->id])->assertSessionHasNoErrors()->assertRedirect();
-  $this->patch(route('payments.confirm',$p->order_id))->assertSessionHasNoErrors()->assertRedirect();
+  $this->actingAs($this->owner)->post(route('payments.retry',$p->order_id),['method'=>'transfer','cash_shift_id'=>$shift->id,'proof'=>UploadedFile::fake()->image('owner-retry.png')])->assertSessionHasNoErrors()->assertRedirect();
+  $proof=PaymentAttempt::where('payment_id',$p->id)->where('attempt_number',2)->sole()->proof_path;
+  $this->assertNotEmpty($proof);
+  Storage::disk('local')->assertExists($proof);
+  $note='Dana transfer diterima pada rekening cabang B.';
+  $this->patch(route('payments.confirm',$p->order_id),['verification_note'=>$note])->assertSessionHasNoErrors()->assertRedirect();
+  $this->assertDatabaseHas('payment_attempts',['payment_id'=>$p->id,'attempt_number'=>2,'status'=>'paid','confirmed_by'=>$this->owner->id,'verification_note'=>$note,'proof_path'=>$proof]);
+  $this->assertSame($note,AuditLog::where('action','payment.confirmed')->sole()->details['verification_note']);
   $this->actingAs($this->otherCashier)->patch(route('shifts.close',$shift->id),['closing_cash'=>100000])->assertSessionHasNoErrors()->assertRedirect();
   $this->assertDatabaseHas('cash_shifts',['id'=>$shift->id,'expected_cash'=>100000,'difference'=>0]);
   $this->assertDatabaseHas('payments',['id'=>$p->id,'cash_shift_id'=>null,'amount'=>24000]);

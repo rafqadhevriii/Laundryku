@@ -48,9 +48,11 @@ class CashShiftController extends Controller {
    // pembayaran sebelum pengaitan shift diperkenalkan. Tidak menebak pemiliknya.
    $unassigned=$s->unreviewedHistoricalCash()->exists();
    if($unassigned) throw ValidationException::withMessages(['closing_cash'=>'Ada pembayaran tunai lama tanpa shift pada periode ini. Minta Pemilik merekonsiliasi data sebelum menutup shift.']);
-   $cash=$s->paidCashPayments()->sum('amount');
-   $expected=round((float)$s->opening_cash+(float)$cash,2);
-   $s->update(['closing_cash'=>$data['closing_cash'],'expected_cash'=>$expected,'difference'=>round((float)$data['closing_cash']-$expected,2),'status'=>'submitted','closed_at'=>now(),'notes'=>$data['notes']??null]);
+   $cash=$s->paidCashPayments()->selectRaw('COALESCE(SUM(amount),0) AS total')->lockForUpdate()->first()->total;
+   $expected=\Brick\Math\BigDecimal::of($s->opening_cash)->plus($cash);
+   if($expected->isGreaterThan('999999999999.99')) throw ValidationException::withMessages(['closing_cash'=>'Saldo kas yang diharapkan melebihi batas nominal shift. Hubungi Pemilik.']);
+   $difference=\Brick\Math\BigDecimal::of($data['closing_cash'])->minus($expected);
+   $s->update(['closing_cash'=>$data['closing_cash'],'expected_cash'=>(string)$expected,'difference'=>(string)$difference,'status'=>'submitted','closed_at'=>now(),'notes'=>$data['notes']??null]);
    AuditLog::create(['business_id'=>$s->business_id,'user_id'=>$request->user()->id,'action'=>'shift.closed','subject_type'=>'cash_shift','subject_id'=>$s->id,'details'=>['branch_id'=>$s->branch_id,'expected_cash'=>$s->expected_cash,'closing_cash'=>$s->closing_cash,'difference'=>$s->difference]]);
   });
   return back()->with('success','Penutupan shift berhasil dikirim untuk ditinjau.');

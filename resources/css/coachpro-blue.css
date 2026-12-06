@@ -35,6 +35,14 @@ body.app-body { color:var(--text); background:var(--canvas); font-family:"Plus J
 .profile-popover-link:hover { color:#145cb9; background:#eff6ff; }
 .studio-location-form .branch-apply { background:#1669d1; }
 .studio-location-form .branch-apply:hover { background:#1155b1; }
+.studio-location-details:has(.branch-coming-soon) { padding:8px 2px; }
+.studio-location-details .topbar-branch { display:block; min-width:0; max-width:100%; width:100%; }
+.branch-coming-soon { display:flex; align-items:center; gap:10px; min-width:0; padding:6px 8px; color:#244261; }
+.branch-coming-soon .icon { width:18px; height:18px; flex:none; color:#1761cd; }
+.branch-coming-soon span { min-width:0; }
+.branch-coming-soon small,.branch-coming-soon strong { display:block; overflow-wrap:anywhere; line-height:1.35; }
+.branch-coming-soon small { font-size:11px; color:#52657b; }
+.branch-coming-soon strong { margin-top:2px; font-size:11px; color:#3e5570; font-weight:650; }
 .studio-topbar .topbar-right { gap:15px; }
 .topbar-live-clock { display:grid; gap:4px; flex-shrink:0; text-align:right; padding:0 13px 0 0; border-right:1px solid #e5ecf5; font-variant-numeric:tabular-nums; }
 .topbar-live-clock [data-clock-date] { font-size:10px; font-weight:600; color:#73859f; }

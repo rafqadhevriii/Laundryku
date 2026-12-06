@@ -19,7 +19,12 @@ class ActiveBranchContext {
   $user=$request->user()?->fresh();
   abort_unless($user?->is_active && $user->business?->is_active && ($user->isOwner()||$user->isCashier()),403);
   $branch=null;$invalid=false;
-  if($user->isCashier()){
+  if(!config('features.multi_branch')){
+   $branches=Branch::where('business_id',$user->business_id)->where('is_active',true)->limit(2)->get();
+   abort_unless($branches->count()===1,403,'Usaha harus memiliki tepat satu lokasi kerja aktif.');
+   $branch=$branches->first();
+   if($user->isCashier())abort_unless($user->branch_id===$branch->id,403,'Cabang akun Kasir tidak valid.');
+  }elseif($user->isCashier()){
    // Assignment is authoritative; owner/session/query/form choices never apply.
    $branch=Branch::where('business_id',$user->business_id)->where('is_active',true)->find($user->branch_id);
    abort_unless($branch,403,'Cabang akun Kasir tidak aktif atau tidak valid.');
@@ -47,7 +52,7 @@ class ActiveBranchContext {
  }
  public function requireBranch(Request $request,bool $lock=false):Branch {
   $context=$this->resolve($request);
-  if($context['id']===null)throw ValidationException::withMessages(['active_branch'=>'Pilih lokasi kerja melalui menu akun sebelum menyimpan data baru.']);
+  if($context['id']===null)throw ValidationException::withMessages(['active_branch'=>config('features.multi_branch')?'Pilih lokasi kerja melalui menu akun sebelum menyimpan data baru.':'Lokasi kerja belum tersedia secara tunggal. Fitur multi-cabang belum dapat digunakan.']);
   $query=Branch::where('business_id',$context['user']->business_id)->where('is_active',true)->whereKey($context['id']);
   if($lock)$query->lockForUpdate();
   $branch=$query->first();
@@ -71,6 +76,10 @@ class ActiveBranchContext {
  }
  public function reportBranch(Request $request,mixed $requested=null):?int {
   $active=$this->id($request);
+  if(!config('features.multi_branch')){
+   if($requested!==null && $requested!=='')throw ValidationException::withMessages(['branch_id'=>'Filter cabang belum dapat digunakan.']);
+   return $active;
+  }
   if($active!==null){
    if($requested!==null && $requested!=='' && (int)$requested!==$active)throw ValidationException::withMessages(['branch_id'=>'Filter laporan berbeda dari cabang aktif. Ubah lokasi kerja melalui menu akun atau gunakan Semua Cabang.']);
    return $active;

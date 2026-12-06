@@ -7,7 +7,7 @@ use Tests\TestCase;
 
 class StageCPresentationTest extends TestCase {
  use RefreshDatabase,PaymentFixtures;
- protected function setUp():void {parent::setUp();$this->paymentFixtures();}
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);$this->paymentFixtures();}
  public function test_customer_search_pagination_and_invalid_edit_keep_branch_and_input():void {
   for($i=0;$i<17;$i++)Customer::create(['business_id'=>$this->business->id,'branch_id'=>$this->branch->id,'name'=>'MATCH-'.$i]);
   $other=$this->makeOrder($this->otherBranch);

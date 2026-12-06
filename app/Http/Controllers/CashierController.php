@@ -15,9 +15,10 @@ class CashierController extends Controller {
    'name'=>['required','string','max:255'],
    'username'=>['required','alpha_dash','min:3','max:50','unique:users,username'],
    'email'=>['required','email','max:255','unique:users,email'],
-   'branch_id'=>['required',Rule::exists('branches','id')->where('business_id',$business->id)->where('is_active',true)],
+   'branch_id'=>config('features.multi_branch')?['required',Rule::exists('branches','id')->where('business_id',$business->id)->where('is_active',true)]:['exclude'],
    'password'=>['required','confirmed',Password::min(8)],
   ]);
+  if(!config('features.multi_branch'))$data['branch_id']=app(\App\Services\ActiveBranchContext::class)->requireBranch($request)->id;
   $business->users()->create([...$data,'role'=>'cashier','is_active'=>true]);
   return redirect()->route('owner.cashiers.index')->with('success','Akun kasir berhasil dibuat.');
  }

@@ -1,6 +1,6 @@
 # Panduan Pelaksanaan Black Box Manual Laundryku
 
-Disiapkan: 2026-11-10. Mengacu BLACKBOX_TEST_PLAN.md versi 52 skenario.
+Disiapkan: 2026-11-10 untuk BB-01 sampai BB-52; tambahan pembayaran satu toko BB-53 sampai BB-63 direncanakan terpisah dalam BLACKBOX_TEST_PLAN.md.
 Status: PERSIAPAN. Pengujian manual belum dilaksanakan dan belum ada status Lulus/Gagal.
 
 ## Prinsip penting
@@ -29,6 +29,7 @@ Daftar berikut mengelompokkan modul. Urutan eksekusi yang menjaga saldo baseline
 - Tahap 4, BB-21 sampai BB-25: dashboard, laporan, ekspor, audit.
 - Tahap 5, BB-26 sampai BB-40: rekonsiliasi historis, percobaan ulang digital, perlindungan akses.
 - Tahap 6, BB-41 sampai BB-52: minimum berat, kas sementara shift aktif dan regresi.
+- Tahap tambahan, BB-53 sampai BB-63: QRIS satu toko, foto transfer tiap percobaan, verifikasi dana, otorisasi Kasir, serta kegagalan simpan dan validasi berkas. Rencanakan fixture serta bukti tersendiri; jangan memasukkan hasilnya ke template 52 kasus lama tanpa memperbarui template dan urutan.
 - Setelah setiap tahap, verifikasi bahwa hasil aktual sesuai harapan, lalu simpan gambar sebagai BB-XX-deskripsi.png pada folder dokumentasi bukti (hindari unggah screenshot dengan data nyata).
 
 ## Pencatatan hasil

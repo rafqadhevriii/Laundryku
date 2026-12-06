@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 class ActiveBranchContextTest extends TestCase {
  use RefreshDatabase,PaymentFixtures;
- protected function setUp():void {parent::setUp();$this->paymentFixtures();}
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);$this->paymentFixtures();}
  private function choose(mixed $value,string $return='dashboard') {
   return $this->post(route('active-branch.update'),['active_branch'=>$value,'return_route'=>$return]);
  }
@@ -70,6 +70,9 @@ class ActiveBranchContextTest extends TestCase {
   foreach(['orders.show','orders.receipt'] as $route)$this->get(route($route,$b->id))->assertNotFound();
   $this->put(route('customers.update',$b->customer_id),['name'=>'Unauthorized'])->assertNotFound();
   $this->post(route('payments.store',$b->id),['method'=>'transfer'])->assertNotFound();
+  $this->post(route('payments.store',$foreign->id),['method'=>'transfer'])->assertNotFound();
+  $this->assertDatabaseMissing('payments',['order_id'=>$b->id]);
+  $this->assertDatabaseMissing('payments',['order_id'=>$foreign->id]);
   $this->choose('all');
   $this->get(route('orders.show',$b->id))->assertOk();
   $this->put(route('customers.update',$b->customer_id),['name'=>'Historical','branch_id'=>$this->branch->id])->assertSessionHasNoErrors();

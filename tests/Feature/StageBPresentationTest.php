@@ -3,13 +3,15 @@ namespace Tests\Feature;
 
 use App\Models\{CashShift,Order,Payment,Service};
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\PaymentFixtures;
 use Tests\TestCase;
 
 class StageBPresentationTest extends TestCase {
  use RefreshDatabase,PaymentFixtures;
- protected function setUp():void {parent::setUp();$this->paymentFixtures();}
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);$this->paymentFixtures();}
  public function test_dashboard_renders_controller_statistics_and_preserves_branch_scope():void {
   $own=$this->makeOrder(null,'VISIBLE-A');$foreign=$this->makeOrder($this->otherBranch,'HIDDEN-B');
   Payment::create(['order_id'=>$own->id,'recorded_by'=>$this->cashier->id,'method'=>'transfer','status'=>'paid','amount'=>24000,'paid_at'=>now()]);
@@ -43,11 +45,16 @@ class StageBPresentationTest extends TestCase {
   $this->get(route('orders.show',$created->id))->assertOk()->assertSee('Rp 50.000,00')->assertSee('Progres pengerjaan');
  }
  public function test_detail_payment_actions_follow_current_state_role_and_existing_receipt_routes():void {
+  Storage::fake('local');
   $order=$this->makeOrder();
   $this->actingAs($this->cashier)->get(route('orders.show',$order->id))->assertOk()->assertDontSee('Tandai Sudah Diambil')->assertSee('paper=58',false)->assertSee('paper=80',false);
-  $payment=Payment::create(['order_id'=>$order->id,'recorded_by'=>$this->cashier->id,'method'=>'transfer','status'=>'pending','amount'=>24000]);
-  $this->get(route('orders.show',$order->id))->assertOk()->assertDontSee('Konfirmasi Lunas')->assertDontSee(route('payments.confirm',$order->id),false);
-  $this->actingAs($this->owner)->get(route('orders.show',$order->id))->assertOk()->assertSee('Konfirmasi Lunas')->assertSee('Alasan penolakan')->assertSee('data-confirm-title=',false);
+  $this->post(route('payments.store',$order->id),['method'=>'transfer','proof'=>UploadedFile::fake()->image('transfer.png')])->assertSessionHasNoErrors()->assertRedirect();
+  $payment=Payment::where('order_id',$order->id)->sole();
+  $proof=$payment->attempts()->sole()->proof_path;
+  $this->assertNotEmpty($proof);
+  Storage::disk('local')->assertExists($proof);
+  $this->get(route('orders.show',$order->id))->assertOk()->assertSee('Konfirmasi Lunas')->assertSee(route('payments.confirm',$order->id),false)->assertSee('name="verification_note"',false)->assertSee('Alasan penolakan');
+  $this->actingAs($this->owner)->get(route('orders.show',$order->id))->assertOk()->assertSee('Konfirmasi Lunas')->assertSee('name="verification_note"',false)->assertSee('Alasan penolakan')->assertSee('data-confirm-title=',false);
   $payment->update(['status'=>'paid','paid_at'=>now()]);
   $this->actingAs($this->cashier)->get(route('orders.show',$order->id))->assertOk()->assertSee('Tandai Sudah Diambil')->assertDontSee('Ajukan Ulang Pembayaran Digital');
  }

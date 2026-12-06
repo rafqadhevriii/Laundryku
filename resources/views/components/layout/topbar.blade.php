@@ -27,10 +27,14 @@
     <div class="profile-popover-heading"><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->email ?: auth()->user()->username }}</small></div>
     <a href="{{ route('profile.edit') }}" class="profile-popover-link"><x-ui.icon name="badge"/> Profil & akun</a>
     @if(auth()->user()->isOwner())
+    @if(config('features.multi_branch'))
     <details class="studio-location-details">
      <summary class="profile-popover-link"><x-ui.icon name="building"/> Cabang kerja <x-ui.icon name="chevron"/></summary>
      <div class="studio-location-form"><x-layout.branch-switcher/></div>
     </details>
+    @else
+    <div class="studio-location-details"><x-layout.branch-switcher/></div>
+    @endif
     @endif
     <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="profile-popover-link profile-logout"><x-ui.icon name="logout"/> Keluar akun</button></form>
    </div>

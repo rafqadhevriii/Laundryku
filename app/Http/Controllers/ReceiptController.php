@@ -10,6 +10,8 @@ class ReceiptController extends Controller {
   $business=$user->business;
   $width=$request->query('paper','80');
   abort_unless(in_array($width,['58','80'],true),422);
-  return view('orders.receipt',compact('order','business','width'));
+  $qrisImage = $order->payment?->method === 'qris' && $order->payment?->status === 'pending'
+   ? $business->settings?->qrisDataUri() : null;
+  return view('orders.receipt',compact('order','business','width','qrisImage'));
  }
 }

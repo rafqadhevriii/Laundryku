@@ -4,7 +4,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 class PaymentAttempt extends Model {
- protected $fillable=['payment_id','attempt_number','recorded_by','confirmed_by','method','status','amount','reference','notes','rejection_reason','submitted_at','decided_at','paid_at'];
+ protected $fillable=['payment_id','attempt_number','recorded_by','confirmed_by','method','status','amount','reference','notes','rejection_reason','submitted_at','decided_at','paid_at','proof_path','verification_note'];
  protected function casts():array {
   return ['amount'=>'decimal:2','submitted_at'=>'datetime','decided_at'=>'datetime','paid_at'=>'datetime'];
  }

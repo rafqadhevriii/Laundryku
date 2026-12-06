@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 class PreBlackboxRefinementsTest extends TestCase {
  use RefreshDatabase,PaymentFixtures;
- protected function setUp():void {parent::setUp();$this->paymentFixtures();}
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);$this->paymentFixtures();}
  private function kg():Service {return Service::create(['business_id'=>$this->business->id,'name'=>'Kilogram min 2','unit'=>'kg','price'=>8000,'minimum_weight'=>2,'estimated_hours'=>24]);}
  private function cash(CashShift $shift,int $amount=25000,array $extra=[]):Payment {
   $branch=\App\Models\Branch::findOrFail($shift->branch_id);$o=$this->makeOrder($branch);
@@ -25,6 +25,17 @@ class PreBlackboxRefinementsTest extends TestCase {
   $this->get(route('orders.show',$old))->assertOk()->assertSee('Rp 20.000,00');
   $this->get(route('orders.receipt',$old))->assertOk()->assertDontSee('Minimum 10');
   $this->assertSame($snapshot,$old->fresh()->items->toArray());$this->assertSame('20000.00',$old->fresh()->total);
+ }
+ public function test_receipt_preserves_fractional_rupiah_on_both_paper_widths():void {
+  $service=Service::create(['business_id'=>$this->business->id,'name'=>'Cuci pecahan','unit'=>'kg','price'=>'2469.00','estimated_hours'=>24]);
+  $customer=$this->makeOrder()->customer_id;
+  $this->actingAs($this->cashier)->post(route('orders.store'),['customer_id'=>$customer,'items'=>[['service_id'=>$service->id,'quantity'=>'0.50']]])->assertSessionHasNoErrors();
+  $order=Order::latest('id')->firstOrFail();
+  $this->assertSame('1234.50',$order->total);
+  foreach (['58','80'] as $paper) {
+   $receipt=$this->get(route('orders.receipt',['order'=>$order->id,'paper'=>$paper]))->assertOk();
+   $receipt->assertSee('Rp 2.469,00')->assertSee('Rp 1.234,50')->assertDontSee('Rp 1.235');
+  }
  }
  public function test_mixed_units_sum_actual_lines_and_keep_existing_quantity_validation():void {
   $kg=$this->kg();$item=Service::create(['business_id'=>$this->business->id,'name'=>'Selimut','unit'=>'item','price'=>15000,'estimated_hours'=>48]);$customer=$this->makeOrder()->customer_id;

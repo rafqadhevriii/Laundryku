@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 class DashboardTest extends TestCase {
  use RefreshDatabase;
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);}
  public function test_cashier_dashboard_shows_only_own_branch_alerts():void {
   $business=Business::create(['name'=>'Laundry Dashboard','code'=>'DASH']);
   $a=Branch::create(['business_id'=>$business->id,'name'=>'Cabang A','code'=>'A']);

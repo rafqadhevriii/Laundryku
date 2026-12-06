@@ -5,8 +5,10 @@ use App\Models\CashShift;
 use App\Models\Payment;
 use App\Models\PaymentAttempt;
 use App\Models\AuditLog;
+use App\Support\ValidPaymentImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 class PaymentController extends Controller {
@@ -34,14 +36,20 @@ class PaymentController extends Controller {
   ]);
  }
  private function record(Request $request,int $order,bool $retryOnly) {
-  $this->scoped($request);
+  $this->scoped($request)->findOrFail($order);
   $data=$request->validate([
    'cash_shift_id'=>['nullable','integer'],
    'method'=>['required',Rule::in(['cash','transfer','qris'])],
    'reference'=>['nullable','string','max:120'],
    'notes'=>['nullable','string','max:1000'],
+   'proof'=>['required_if:method,transfer','prohibited_unless:method,transfer','file','mimes:jpeg,png,webp','max:2048'],
   ]);
-  DB::transaction(function()use($request,$order,$data,$retryOnly){
+  if(($data['method']??null)==='transfer' && !ValidPaymentImage::accepts($request->file('proof'))) {
+   throw ValidationException::withMessages(['proof'=>'Pilih gambar JPG, PNG, atau WebP yang valid.']);
+  }
+  $proofPaths=[];
+  try {
+   DB::transaction(function()use($request,$order,$data,$retryOnly,&$proofPaths){
    $order=$this->scoped($request)->lockForUpdate()->findOrFail($order);
    if($order->status==='cancelled') throw ValidationException::withMessages(['method'=>'Pesanan dibatalkan tidak dapat dibayar.']);
    $existing=Payment::where('order_id',$order->id)->lockForUpdate()->first();
@@ -68,6 +76,9 @@ class PaymentController extends Controller {
     }
     $shift=$shifts->lockForUpdate()->first();
     if(!$shift) throw ValidationException::withMessages(['method'=>'Pembayaran tunai memerlukan shift aktif pada cabang pesanan. Buka shift terlebih dahulu.']);
+    $cashTotal=$shift->paidCashPayments()->selectRaw('COALESCE(SUM(amount),0) AS total')->lockForUpdate()->first()->total;
+    $expected=\Brick\Math\BigDecimal::of($shift->opening_cash)->plus($cashTotal)->plus($order->total);
+    if($expected->isGreaterThan('999999999999.99')) throw ValidationException::withMessages(['method'=>'Pembayaran tunai membuat saldo shift melampaui batas nominal. Hubungi Pemilik.']);
    }
    $payload=[
     'cash_shift_id'=>$shift?->id,
@@ -77,32 +88,57 @@ class PaymentController extends Controller {
     'amount'=>$order->total,'reference'=>$data['reference']??null,
     'notes'=>$data['notes']??null,'paid_at'=>$cash?now():null,
    ];
+   if($data['method']==='transfer'){
+    $path=$request->file('proof')->store('payment-proofs/'.$order->business_id.'/'.$order->id,'local');
+    if(!$path) throw ValidationException::withMessages(['proof'=>'Bukti transfer gagal disimpan. Coba lagi.']);
+    $proofPaths[]=$path;
+   }
    if($existing){$existing->update($payload);$payment=$existing;}
    else{$payment=Payment::create($payload);}
    $attempt=$this->snapshotAttempt($payment,($previousAttempt?->attempt_number??0)+1);
    if($previousAttempt)$attempt->update(['submitted_at'=>now()]);
+   if(isset($path))$attempt->update(['proof_path'=>$path]);
    AuditLog::create(['business_id'=>$order->business_id,'user_id'=>$request->user()->id,'action'=>$existing?'payment.retried':'payment.recorded','subject_type'=>'payment','subject_id'=>$payment->id,'details'=>['order_id'=>$order->id,'method'=>$data['method'],'amount'=>$order->total,'status'=>$payload['status'],'cash_shift_id'=>$shift?->id,'attempt_id'=>$attempt->id,'before'=>$previous,'after'=>$payment->only(['method','status','amount','reference','notes','confirmed_by'])]]);
   },3);
+  } catch(\Throwable $e) {
+  foreach($proofPaths as $proofPath) Storage::disk('local')->delete($proofPath);
+  throw $e;
+  }
   return redirect()->route('orders.show',$order)->with('success','Pembayaran berhasil dicatat.');
- }
- public function confirm(Request $request,int $order) {
-  DB::transaction(function()use($request,$order){
+  }
+  public function proof(Request $request,int $order,int $attempt) {
+  $order=$this->scoped($request)->findOrFail($order);
+  $attempt=PaymentAttempt::query()->whereKey($attempt)
+  ->whereHas('payment',fn($query)=>$query->where('order_id',$order->id))
+  ->firstOrFail();
+  abort_unless($attempt->proof_path && Storage::disk('local')->exists($attempt->proof_path),404);
+  $type=Storage::disk('local')->mimeType($attempt->proof_path);
+  abort_unless(in_array($type,['image/jpeg','image/png','image/webp'],true),404);
+  return Storage::disk('local')->response($attempt->proof_path,null,['Content-Type'=>$type,'Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff']);
+  }
+  public function confirm(Request $request,int $order) {
+  $this->scoped($request)->findOrFail($order);
+  $data=$request->validate(['verification_note'=>['required','string','max:1000']]);
+  DB::transaction(function()use($request,$order,$data){
    $order=$this->scoped($request)->lockForUpdate()->findOrFail($order);
    $payment=Payment::where('order_id',$order->id)->lockForUpdate()->firstOrFail();
    if($payment->status!=='pending' || !in_array($payment->method,['transfer','qris'])) throw ValidationException::withMessages(['payment'=>'Pembayaran ini tidak menunggu konfirmasi.']);
+   abort_if($request->user()->isCashier() && $payment->recorded_by!==$request->user()->id,403);
    $attempt=$this->currentAttempt($payment);
    $payment->update(['status'=>'paid','confirmed_by'=>$request->user()->id,'paid_at'=>now()]);
-   $attempt->update(['status'=>'paid','confirmed_by'=>$request->user()->id,'paid_at'=>$payment->paid_at,'decided_at'=>now()]);
-   AuditLog::create(['business_id'=>$order->business_id,'user_id'=>$request->user()->id,'action'=>'payment.confirmed','subject_type'=>'payment','subject_id'=>$payment->id,'details'=>['order_id'=>$order->id,'amount'=>$payment->amount,'attempt_id'=>$attempt->id]]);
+   $attempt->update(['status'=>'paid','confirmed_by'=>$request->user()->id,'paid_at'=>$payment->paid_at,'decided_at'=>now(),'verification_note'=>$data['verification_note']]);
+   AuditLog::create(['business_id'=>$order->business_id,'user_id'=>$request->user()->id,'action'=>'payment.confirmed','subject_type'=>'payment','subject_id'=>$payment->id,'details'=>['order_id'=>$order->id,'amount'=>$payment->amount,'attempt_id'=>$attempt->id,'verification_note'=>$data['verification_note']]]);
   });
   return redirect()->route('orders.show',$order)->with('success','Pembayaran telah dikonfirmasi lunas.');
  }
  public function reject(Request $request,int $order) {
+  $this->scoped($request)->findOrFail($order);
   $data=$request->validate(['notes'=>['required','string','max:1000']]);
   DB::transaction(function()use($request,$order,$data){
    $order=$this->scoped($request)->lockForUpdate()->findOrFail($order);
    $payment=Payment::where('order_id',$order->id)->lockForUpdate()->firstOrFail();
-   if($payment->status!=='pending') throw ValidationException::withMessages(['payment'=>'Hanya pembayaran menunggu konfirmasi yang dapat ditolak.']);
+   if($payment->status!=='pending' || !in_array($payment->method,['transfer','qris'],true)) throw ValidationException::withMessages(['payment'=>'Hanya pembayaran digital menunggu konfirmasi yang dapat ditolak.']);
+   abort_if($request->user()->isCashier() && $payment->recorded_by!==$request->user()->id,403);
    $attempt=$this->currentAttempt($payment);
    $payment->update(['status'=>'rejected','notes'=>$data['notes'],'confirmed_by'=>$request->user()->id]);
    $attempt->update(['status'=>'rejected','confirmed_by'=>$request->user()->id,'rejection_reason'=>$data['notes'],'decided_at'=>now()]);

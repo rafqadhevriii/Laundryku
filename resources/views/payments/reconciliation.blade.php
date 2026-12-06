@@ -14,8 +14,8 @@
 <p>Shift yang sudah ditutup/ditinjau bersifat final dan tidak dihitung ulang di halaman ini. Jika atribusi tidak dapat diselesaikan, tandai <strong>historis belum teralokasi</strong> dengan alasan. Uang tersebut tetap masuk pendapatan satu kali, tetapi tidak masuk kas shift dan tidak lagi memblokir penutupan.</p>
 </div></details>
 <form method="GET" action="{{ route('owner.reconciliation.index') }}" class="module-form-grid">
-@if($activeBranchId===null)<x-ui.select name="branch_id" label="Cabang"><option value="">Semua cabang</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected(request('branch_id')==$branch->id)>{{ $branch->name }}</option>@endforeach</x-ui.select>
-@else<div class="field"><p class="field-label">Cabang rekonsiliasi</p><p class="context-chip">{{ $activeBranchLabel }}</p></div>@endif
+@if(config('features.multi_branch') && $activeBranchId===null)<x-ui.select name="branch_id" label="Cabang"><option value="">Semua cabang</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected(request('branch_id')==$branch->id)>{{ $branch->name }}</option>@endforeach</x-ui.select>
+  @else<div class="field"><p class="field-label">Lokasi rekonsiliasi</p><p class="context-chip">{{ $activeBranchId===null?'Belum tersedia':$activeBranchLabel }}</p></div>@endif
 <x-ui.form-control name="start" label="Dari tanggal bayar" type="date" :value="request('start')"/>
 <x-ui.form-control name="end" label="Sampai tanggal bayar" type="date" :value="request('end')"/>
 <x-ui.form-control name="order_number" label="Nomor pesanan" :value="request('order_number')" maxlength="150"/>

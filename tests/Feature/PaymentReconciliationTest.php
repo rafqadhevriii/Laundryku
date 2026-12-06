@@ -7,7 +7,7 @@ use Tests\TestCase;
 
 class PaymentReconciliationTest extends TestCase {
  use RefreshDatabase,PaymentFixtures;
- protected function setUp():void {parent::setUp();$this->paymentFixtures();}
+ protected function setUp():void {parent::setUp();config()->set('features.multi_branch',true);$this->paymentFixtures();}
  private function decide(Payment $payment,array $data){
   return $this->actingAs($this->owner)->patch(route('owner.reconciliation.update',$payment->id),$data);
  }
@@ -33,6 +33,15 @@ class PaymentReconciliationTest extends TestCase {
   $this->assertDatabaseMissing('audit_logs',['action'=>'payment.reconciled']);
   $this->get(route('owner.reconciliation.index',['branch_id'=>$this->foreignBranch->id]))->assertSessionHasErrors('branch_id');
   $this->get(route('owner.reconciliation.index',['start'=>'2026-11-10','end'=>'2026-11-01']))->assertSessionHasErrors('end');
+ }
+ public function test_assigning_legacy_cash_cannot_push_open_shift_past_amount_limit():void {
+  $payment=$this->legacy();
+  $shift=$this->makeShift(null,['opening_cash'=>'999999976000.00']);
+  $before=$shift->fresh()->getAttributes();
+  $this->decide($payment,['decision'=>'assign','cash_shift_id'=>$shift->id,'reason'=>'Bukti penerimaan kas'])->assertSessionHasErrors('cash_shift_id');
+  $this->assertNull($payment->fresh()->cash_shift_id);
+  $this->assertSame($before,$shift->fresh()->getAttributes());
+  $this->assertDatabaseMissing('audit_logs',['action'=>'payment.reconciled','subject_id'=>$payment->id]);
  }
  public function test_reasons_are_required_for_both_decisions_and_no_money_is_changed():void {
   $p=$this->legacy();$shift=$this->makeShift();

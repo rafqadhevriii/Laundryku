@@ -48,14 +48,18 @@ class OrderController extends Controller {
   if($services->count()!==$ids->count()) throw ValidationException::withMessages(['items'=>'Ada layanan yang tidak valid atau tidak aktif.']);
   $order=DB::transaction(function()use($user,$branchId,$customer,$data,$services,$request,$context){
    $branch=$context->requireBranch($request,true);
-   $items=[];$subtotal=0;$maxHours=0;
+   $items=[];$subtotal='0.00';$exactSubtotal=\Brick\Math\BigDecimal::zero();$maxHours=0;
    foreach($data['items'] as $entry){
     $service=$services->get((int)$entry['service_id']);
     $quantity=(float)$entry['quantity'];
     if($service->unit==='item' && floor($quantity)!==$quantity) throw ValidationException::withMessages(['items'=>'Layanan per barang harus menggunakan jumlah bulat.']);
     // Harga disimpan sebagai snapshot, bukan dihitung ulang dari tarif terbaru.
-    $line=round($quantity*(float)$service->price,2);
-    $subtotal=round($subtotal+$line,2);
+    $exactLine=\Brick\Math\BigDecimal::of($entry['quantity'])->multipliedBy($service->price)->toScale(2,\Brick\Math\RoundingMode::HalfUp);
+    if($exactLine->isGreaterThan('999999999999.99')) throw ValidationException::withMessages(['items'=>'Subtotal layanan melebihi batas nominal pesanan.']);
+    $exactSubtotal=$exactSubtotal->plus($exactLine);
+    if($exactSubtotal->isGreaterThan('999999999999.99')) throw ValidationException::withMessages(['items'=>'Total pesanan melebihi batas nominal.']);
+    $line=(string)$exactLine;
+    $subtotal=(string)$exactSubtotal;
     $maxHours=max($maxHours,$service->estimated_hours);
     $items[]=['service_id'=>$service->id,'service_name'=>$service->name,'unit'=>$service->unit,'quantity'=>$quantity,'unit_price'=>$service->price,'subtotal'=>$line];
    }
@@ -76,7 +80,9 @@ class OrderController extends Controller {
   $cashShifts=$request->user()->isOwner()
    ? \App\Models\CashShift::where('business_id',$order->business_id)->where('branch_id',$order->branch_id)->where('status','open')->with('cashier')->get()
    : collect();
-  return view('orders.show',compact('order','cashShifts'));
+  $qrisImage=$order->payment?->method==='qris' && $order->payment->status==='pending'
+   ? $order->branch?->business?->settings?->qrisDataUri() : null;
+  return view('orders.show',compact('order','cashShifts','qrisImage'));
  }
  public function updateStatus(Request $request,int $order) {
   $data=$request->validate(['status'=>['required',Rule::in(['processing','ready','picked_up'])]]);
