@@ -40,7 +40,7 @@
 <x-ui.select name="type" :id="'type-'.$item->id" :error-key="$movementOld?'type':'_inactive_type'" label="Jenis mutasi" required><option value="in" @selected($movementOld && old('type')==='in')>Masuk</option><option value="out" @selected($movementOld && old('type')==='out')>Keluar</option><option value="adjustment" @selected($movementOld && old('type')==='adjustment')>Koreksi</option></x-ui.select>
 <div class="field"><label for="quantity-{{ $item->id }}">Jumlah ({{ $item->unit }}, wajib)</label><input id="quantity-{{ $item->id }}" name="quantity" type="number" min="0" step="0.01" required inputmode="decimal" value="{{ $movementOld?old('quantity'):'' }}" aria-describedby="quantity-hint-{{ $item->id }} @if($movementOld && $errors->has('quantity')) quantity-error-{{ $item->id }} @endif" @if($movementOld && $errors->has('quantity')) aria-invalid="true" @endif><p class="field-hint" id="quantity-hint-{{ $item->id }}">Masuk/keluar: jumlah perubahan. Koreksi: jumlah akhir hasil hitung fisik.</p>@if($movementOld)<x-ui.field-error name="quantity" :id="'quantity-error-'.$item->id"/>@endif</div>
 <div class="field"><label for="notes-{{ $item->id }}">Catatan</label><input id="notes-{{ $item->id }}" name="notes" maxlength="255" value="{{ $movementOld?old('notes'):'' }}" @if($movementOld && $errors->has('notes')) aria-invalid="true" aria-describedby="notes-error-{{ $item->id }}" @endif>@if($movementOld)<x-ui.field-error name="notes" :id="'notes-error-'.$item->id"/>@endif</div>
-<div class="form-actions"><x-ui.button :aria-label="'Simpan mutasi '.$item->name">Simpan</x-ui.button></div>
+<div class="form-actions"><x-ui.button variant="secondary" :aria-label="'Simpan mutasi '.$item->name">Simpan</x-ui.button></div>
 </form></details></article>
 @endforeach
 </div>

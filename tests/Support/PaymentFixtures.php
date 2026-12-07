@@ -32,10 +32,10 @@ trait PaymentFixtures {
  }
  protected function legacy(?Branch $branch=null,array $extra=[]):Payment {
   $order=$this->makeOrder($branch);
-  return Payment::create(['order_id'=>$order->id,'recorded_by'=>$this->cashier->id,'confirmed_by'=>$this->owner->id,'method'=>'cash','status'=>'paid','amount'=>24000,'paid_at'=>now(),...$extra]);
+  return Payment::create(['order_id'=>$order->id,'recorded_by'=>$this->cashier->id,'confirmed_by'=>$this->owner->id,'method'=>'cash','status'=>'paid','amount'=>24000,'paid_at'=>\App\Support\LocalTime::now()->startOfDay()->addMinutes(1),...$extra]);
  }
  protected function makeShift(?User $user=null,array $extra=[]):CashShift {
   $user??=$this->cashier;
-  return CashShift::create(['business_id'=>$user->business_id,'branch_id'=>$user->branch_id,'cashier_id'=>$user->id,'opening_cash'=>100000,'status'=>'open','opened_at'=>now()->subHour(),...$extra]);
+  return CashShift::create(['business_id'=>$user->business_id,'branch_id'=>$user->branch_id,'cashier_id'=>$user->id,'opening_cash'=>100000,'status'=>'open','opened_at'=>\App\Support\LocalTime::now()->startOfDay()->addMinutes(1),...$extra]);
  }
 }

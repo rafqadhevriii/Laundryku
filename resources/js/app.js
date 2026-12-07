@@ -4,10 +4,61 @@ import './confirm-actions';
 
 document.documentElement.classList.add('js');
 
+/* ============ Sidebar desktop: expanded / collapsed ============ */
+{
+    const root = document.documentElement;
+    const toggle = document.querySelector('[data-sidebar-toggle]');
+    const STORAGE_KEY = 'laundryku-sidebar';
+
+    const sync = (collapsed) => {
+        root.classList.toggle('is-sidebar-collapsed', collapsed);
+        if (!toggle) return;
+        const label = collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar';
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        toggle.setAttribute('aria-label', label);
+        toggle.setAttribute('title', label);
+    };
+
+    if (toggle) {
+        sync(root.classList.contains('is-sidebar-collapsed'));
+
+        /* Saat ciut, membuka grup submenu melebarkan sidebar sementara
+           agar label grup dan itemnya terbaca. */
+        const peekOn = () => root.classList.add('is-sidebar-peek');
+        const peekOff = () => root.classList.remove('is-sidebar-peek');
+
+        const nav = document.querySelector('.sidebar-nav');
+        if (nav) {
+            nav.addEventListener('toggle', (e) => {
+                if (!e.target.matches('.nav-group')) return;
+                if (!root.classList.contains('is-sidebar-collapsed')) return;
+                if (e.target.open) peekOn(); else peekOff();
+            }, true);
+            nav.addEventListener('focusout', (e) => {
+                if (!root.classList.contains('is-sidebar-peek')) return;
+                if (nav.contains(e.relatedTarget)) return;
+                peekOff();
+            });
+        }
+
+        toggle.addEventListener('click', () => {
+            peekOff();
+            const collapsed = !root.classList.contains('is-sidebar-collapsed');
+            sync(collapsed);
+            try {
+                localStorage.setItem(STORAGE_KEY, collapsed ? 'collapsed' : 'expanded');
+            } catch (error) {
+                /* Mode privat: preferensi tidak tersimpan, tetapi UI tetap berfungsi. */
+            }
+        });
+    }
+}
+
 const drawer = document.querySelector('#mobile-navigation');
 const opener = document.querySelector('[data-nav-open]');
 if (drawer && opener && typeof drawer.showModal === 'function') {
-    opener.hidden = false;
+    /* Visibilitas tombol diatur CSS (mobile saja). Jangan dipaksa di sini,
+       karena hidden=false menimpa display:none dan memunculkan dua hamburger. */
     const close = () => drawer.close();
     opener.addEventListener('click', () => {
         drawer.showModal();
@@ -221,3 +272,104 @@ const renderBusinessDates = () => {
 };
 renderBusinessDates();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderBusinessDates(); });
+
+
+/* ============ Indikator pindah halaman ============ */
+/* Server-side rendering: konten sudah siap, jadi ini hanya isyarat
+   bahwa tautan sedang dimuat — bukan menunda tampil konten. */
+const navProgress = document.createElement('div');
+navProgress.className = 'nav-progress';
+navProgress.setAttribute('aria-hidden', 'true');
+document.body.appendChild(navProgress);
+
+document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link) return;
+    if (link.target === '_blank' || link.hasAttribute('download')) return;
+    if (link.host !== location.host || link.pathname === location.pathname) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    navProgress.classList.add('is-active');
+});
+
+/* Batang progres hilang saat halaman ditinggalkan atau kembali dari cache. */
+window.addEventListener('pagehide', () => navProgress.classList.remove('is-active'));
+window.addEventListener('pageshow', () => navProgress.classList.remove('is-active'));
+
+/* ============ Skeleton saat menunggu halaman ============ */
+/* Hanya untuk navigasi internal. Tidak ada delay buatan;
+   skeleton hanya muncul selama browser benar-benar memuat halaman baru. */
+document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+    if (link.host !== location.host || link.pathname === location.pathname) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.body.classList.add('is-loading-page');
+});
+window.addEventListener('pageshow', () => document.body.classList.remove('is-loading-page'));
+
+/* ============ Tooltip grafik pendapatan ============ */
+/* Satu handler delegasi untuk hover, sentuh, dan fokus keyboard. */
+{
+    const chart = document.querySelector('.bento-area');
+    const tip = chart && chart.querySelector('.chart-tip');
+    const svg = chart && chart.querySelector('.bento-area-svg');
+
+    if (chart && tip && svg) {
+        const show = (point) => {
+            const box = svg.getBoundingClientRect();
+            const dot = point.querySelector('.chart-dot');
+            const x = Number(dot.getAttribute('cx'));
+            const y = Number(dot.getAttribute('cy'));
+            const vb = svg.viewBox.baseVal;
+
+            tip.textContent = point.dataset.tip || '';
+            tip.hidden = false;
+
+            const px = (x / vb.width) * box.width;
+            const py = (y / vb.height) * box.height;
+            const tw = tip.offsetWidth;
+            /* Jaga tooltip tetap di dalam panel. */
+            const left = Math.min(Math.max(px, tw / 2 + 2), box.width - tw / 2 - 2);
+
+            tip.style.left = left + 'px';
+            tip.style.top = (py - 10) + 'px';
+        };
+
+        const hide = () => { tip.hidden = true; };
+
+        chart.addEventListener('click', (e) => {
+            /* Titik adalah <a href="#">; jangan lompat ke atas halaman. */
+            const p = e.target.closest('.chart-point');
+            if (p) { e.preventDefault(); show(p); }
+        });
+        chart.addEventListener('pointerover', (e) => {
+            const p = e.target.closest('.chart-point');
+            if (p) show(p);
+        });
+        chart.addEventListener('pointerout', (e) => {
+            if (e.target.closest('.chart-point')) hide();
+        });
+        /* Sentuh: ketuk titik untuk menampilkan, ketuk area lain untuk menutup. */
+        chart.addEventListener('pointerdown', (e) => {
+            const p = e.target.closest('.chart-point');
+            if (p) { show(p); return; }
+            hide();
+        });
+        /* Fokus/listener dipasang di chart, bukan di <svg>: elemen <g>
+           menerima fokus tetapi event tidak selalu naik lewat svg. */
+        chart.addEventListener('focusin', (e) => {
+            const p = e.target.closest('.chart-point');
+            if (p) show(p);
+        });
+        chart.addEventListener('focusout', (e) => {
+            if (e.target.closest('.chart-point')) hide();
+        });
+        chart.addEventListener('keydown', (e) => {
+            const p = e.target.closest('.chart-point');
+            if (!p) return;
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(p); }
+            if (e.key === 'Escape') hide();
+        });
+    }
+}

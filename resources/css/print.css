@@ -1,0 +1,104 @@
+/* Laundryku — Gaya cetak
+   Dipisah agar perubahan layar tidak pernah merusak nota thermal
+   atau laporan yang dicetak. Ukuran kertas diatur sisi cetak. */
+
+/* ============ Halaman aplikasi ============ */
+@media print {
+    /* Navigasi dan elemen interaktif tidak ikut tercetak. */
+    .sidebar,
+    .topbar,
+    .mobile-navigation,
+    .navigation-fallback,
+    .skip-link,
+    .footer,
+    .nav-progress,
+    .btn,
+    .pagination,
+    .filter-bar,
+    .order-filters,
+    .form-actions {
+        display: none !important;
+    }
+
+    body {
+        background: #fff;
+        color: #000;
+        font-size: 11pt;
+    }
+
+    .app-shell {
+        display: block;
+    }
+
+    .workspace,
+    .main {
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .card,
+    .studio-panel {
+        border: 1px solid #ccc;
+        box-shadow: none;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    /* Animasi tidak berarti saat dicetak. */
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    /* Tautan tetap terbaca alamatnya bila perlu. */
+    a[href]::after {
+        content: "";
+    }
+
+    /* Warna status tetap terlihat saat monokrom. */
+    .status-badge {
+        border: 1px solid currentColor;
+    }
+}
+
+/* ============ Nota thermal ============ */
+/* Format nota: lebar kertas diatur dari business/branch settings;
+   di sini hanya memastikan tidak ada elemen layar yang mengganggu. */
+@media print {
+    .receipt,
+    .receipt-page {
+        width: auto;
+        margin: 0;
+        padding: 0;
+        background: #fff;
+        color: #000;
+        font-family: var(--font-mono);
+        font-size: 10pt;
+        line-height: 1.35;
+    }
+
+    .receipt .no-print {
+        display: none !important;
+    }
+
+    .receipt table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .receipt th,
+    .receipt td {
+        padding: 1px 0;
+        border: 0;
+    }
+
+    .receipt hr {
+        border: 0;
+        border-top: 1px dashed #000;
+        margin: 4px 0;
+    }
+}

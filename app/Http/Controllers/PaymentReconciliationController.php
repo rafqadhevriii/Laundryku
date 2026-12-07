@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{AuditLog,CashShift,Payment};
+use App\Support\LocalTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -25,8 +26,10 @@ class PaymentReconciliationController extends Controller {
   $filters['branch_id']=app(\App\Services\ActiveBranchContext::class)->reportBranch($request,$filters['branch_id']??null);
   if(!empty($filters['branch_id']))$query->whereHas('order',fn($q)=>$q->where('branch_id',$filters['branch_id']));
   if(!empty($filters['order_number']))$query->whereHas('order',fn($q)=>$q->where('order_number','like','%'.$filters['order_number'].'%'));
-  if(!empty($filters['start']))$query->whereDate('paid_at','>=',$filters['start']);
-  if(!empty($filters['end']))$query->whereDate('paid_at','<=',$filters['end']);
+  if(!empty($filters['start'])||!empty($filters['end'])){
+   [$fromUtc,$toUtc]=LocalTime::periodBounds($filters['start']??null,$filters['end']??null);
+   $query->whereBetween('paid_at',[$fromUtc,$toUtc]);
+  }
   $history=AuditLog::where('business_id',$request->user()->business_id)->where('subject_type','payment')
    ->where('action','payment.reconciled')->whereIn('subject_id',(clone $query)->select('payments.id'))
    ->with('user')->latest('id')->paginate(15,['*'],'history_page')->withQueryString();
@@ -61,14 +64,14 @@ class PaymentReconciliationController extends Controller {
    if($shift){
     if($shift->branch_id!==$p->order->branch_id)throw ValidationException::withMessages(['cash_shift_id'=>'Shift harus berasal dari cabang pesanan.']);
     if($shift->status!=='open')throw ValidationException::withMessages(['cash_shift_id'=>'Shift sudah ditutup/ditinjau. Saldo final tidak boleh diubah; gunakan keputusan historis belum teralokasi jika atribusi tidak dapat diselesaikan.']);
-    if(!$p->paid_at || $p->paid_at->lt($shift->opened_at) || $p->paid_at->gt(now()))throw ValidationException::withMessages(['cash_shift_id'=>'Waktu pembayaran harus berada dalam periode shift terbuka.']);
+    if(!$p->paid_at || $p->paid_at->lt($shift->opened_at) || $p->paid_at->gt(LocalTime::now()))throw ValidationException::withMessages(['cash_shift_id'=>'Waktu pembayaran harus berada dalam periode shift terbuka.']);
     $cashTotal=$shift->paidCashPayments()->selectRaw('COALESCE(SUM(amount),0) AS total')->lockForUpdate()->first()->total;
     $expected=\Brick\Math\BigDecimal::of($shift->opening_cash)->plus($cashTotal)->plus($p->amount);
     if($expected->isGreaterThan('999999999999.99'))throw ValidationException::withMessages(['cash_shift_id'=>'Pengaitan pembayaran membuat saldo shift melampaui batas nominal.']);
    }
    $before=$p->only(['reconciliation_status','cash_shift_id','status','amount','method']);
    $p->update(['cash_shift_id'=>$shift?->id,'reconciliation_status'=>$shift?'assigned':'unallocated',
-    'reconciled_by'=>$request->user()->id,'reconciled_at'=>now(),'reconciliation_reason'=>$data['reason']]);
+    'reconciled_by'=>$request->user()->id,'reconciled_at'=>LocalTime::now(),'reconciliation_reason'=>$data['reason']]);
    AuditLog::create(['business_id'=>$p->order->business_id,'user_id'=>$request->user()->id,'action'=>'payment.reconciled',
     'subject_type'=>'payment','subject_id'=>$p->id,'details'=>[
      'order_number'=>$p->order->order_number,'branch_id'=>$p->order->branch_id,'reason'=>$data['reason'],

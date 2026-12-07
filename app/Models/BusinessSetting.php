@@ -1,9 +1,11 @@
 <?php
 namespace App\Models;
+use App\Models\Concerns\ShowsLocalTime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 class BusinessSetting extends Model {
+ use ShowsLocalTime;
     protected $fillable = ['business_id','timezone','currency','tax_enabled','tax_rate','qris_image_path'];
     protected function casts(): array { return ['tax_enabled'=>'boolean','tax_rate'=>'decimal:2']; }
     public function business(): BelongsTo { return $this->belongsTo(Business::class); }

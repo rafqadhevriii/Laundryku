@@ -16,8 +16,9 @@ class StudioDashboardUxTest extends TestCase
         $this->paymentFixtures();
         $this->actingAs($this->owner)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('studio-dashboard', false)
-            ->assertSee('studio-stats', false)
+            ->assertSee('bento', false)
+            ->assertSee('bento-hero', false)
+            ->assertSee('bento-stat-primary', false)
             ->assertSee('Buat pesanan')
             ->assertSee('data-open-branch', false)
             ->assertSee('studio-location-details', false)

@@ -8,13 +8,13 @@
 @endif
 @endsection
 @section('content')
-<section class="card"><x-ui.section-header title="Pencarian"/>
+<section class="filter-toolbar">
 <form method="GET" action="{{ route('orders.index') }}" class="order-filters">
-<div class="field"><label for="order-search">Nomor pesanan / pelanggan</label><input id="order-search" name="search" type="search" placeholder="Contoh: nomor pesanan atau nama" value="{{ request('search') }}"></div>
+<div class="field"><label for="order-search">Cari pesanan</label><input id="order-search" name="search" type="search" placeholder="Nomor pesanan" value="{{ request('search') }}"></div>
 <x-ui.select name="status" id="order-status" label="Status pengerjaan"><option value="">Semua status</option>@foreach(['received'=>'Diterima','processing'=>'Diproses','ready'=>'Siap diambil','picked_up'=>'Sudah diambil','cancelled'=>'Dibatalkan'] as $value=>$label)<option value="{{ $value }}" @selected(request('status')===$value)>{{ $label }}</option>@endforeach</x-ui.select>
-<div class="filter-actions"><x-ui.button>Cari</x-ui.button>@if(request()->filled('search') || request()->filled('status'))<x-ui.button :href="route('orders.index')" variant="ghost">Reset filter</x-ui.button>@endif</div>
+<div class="filter-actions"><x-ui.button variant="secondary">Cari</x-ui.button>@if(request()->filled('search') || request()->filled('status'))<x-ui.button :href="route('orders.index')" variant="ghost">Reset filter</x-ui.button>@endif</div>
 </form><x-ui.form-feedback/></section>
-<section class="card section-spaced"><x-ui.section-header title="Daftar pesanan"/>
+<section class="card section-spaced card-flush">
 @if($orders->isEmpty())
 <x-ui.empty-state :title="request()->filled('search')||request()->filled('status')?'Tidak ada pesanan yang sesuai.':'Belum ada pesanan.'" :description="request()->filled('search')||request()->filled('status')?'Coba kata pencarian atau status lain.':'Catat pesanan pertama untuk mulai memantau pekerjaan laundry.'">
 @if(request()->filled('search')||request()->filled('status'))<x-ui.button :href="route('orders.index')" variant="ghost">Tampilkan semua pesanan</x-ui.button>@else<x-ui.button :href="route('orders.create')">Buat pesanan pertama</x-ui.button>@endif</x-ui.empty-state>

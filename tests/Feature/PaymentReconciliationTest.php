@@ -27,7 +27,7 @@ class PaymentReconciliationTest extends TestCase {
   $digital=$this->legacy(null,['method'=>'qris']);
   $pending=$this->legacy(null,['status'=>'pending']);
   $assigned=$this->legacy(null,['cash_shift_id'=>$shift->id]);
-  $this->actingAs($this->owner)->get(route('owner.reconciliation.index',['branch_id'=>$this->branch->id,'start'=>now()->toDateString(),'end'=>now()->toDateString(),'order_number'=>$p->order->order_number]))
+  $this->actingAs($this->owner)->get(route('owner.reconciliation.index',['branch_id'=>$this->branch->id,'start'=>\App\Support\LocalTime::today(),'end'=>\App\Support\LocalTime::today(),'order_number'=>$p->order->order_number]))
    ->assertOk()->assertViewHas('payments',fn($rows)=>$rows->modelKeys()===[$p->id]);
   $this->assertNull($p->fresh()->cash_shift_id);
   $this->assertDatabaseMissing('audit_logs',['action'=>'payment.reconciled']);
