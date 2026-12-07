@@ -5,6 +5,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Support\SpreadsheetText;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\LocalTime;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -17,12 +18,14 @@ class ReportController extends Controller {
    'start'=>['nullable','date'],'end'=>['nullable','date','after_or_equal:start'],
    'branch_id'=>['nullable',Rule::exists('branches','id')->where('business_id',$u->business_id)],
   ]);
-  $start=$input['start']??now()->startOfMonth()->toDateString();
-  $end=$input['end']??now()->toDateString();
+  $start=$input['start']??LocalTime::startOfMonth();
+  $end=$input['end']??LocalTime::today();
+  // Batas periode WIB dikonversi ke UTC untuk kolom TIMESTAMP.
+  [$fromUtc,$toUtc]=LocalTime::periodBounds($start,$end);
   $branch=app(\App\Services\ActiveBranchContext::class)->reportBranch($request,$input['branch_id']??null);
   $orders=Order::where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch))
-   ->whereDate('created_at','>=',$start)->whereDate('created_at','<=',$end);
-  $payments=Payment::where('status','paid')->whereDate('paid_at','>=',$start)->whereDate('paid_at','<=',$end)
+   ->whereBetween('created_at',[$fromUtc,$toUtc]);
+  $payments=Payment::where('status','paid')->whereBetween('paid_at',[$fromUtc,$toUtc])
    ->whereHas('order',fn($q)=>$q->where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch)));
   $expenses=Expense::where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch))
    ->whereDate('expense_date','>=',$start)->whereDate('expense_date','<=',$end);

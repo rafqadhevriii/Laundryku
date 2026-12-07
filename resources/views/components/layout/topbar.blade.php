@@ -1,15 +1,15 @@
-<header class="topbar topbar-minimal studio-topbar" data-workspace-content>
+<header class="topbar" data-workspace-content>
  <div class="topbar-location">
-  <button type="button" class="icon-button mobile-menu-button" data-nav-open aria-label="Buka menu navigasi" aria-controls="mobile-navigation" aria-expanded="false" hidden><x-ui.icon name="menu"/></button>
+  <button type="button" class="icon-button mobile-menu-button" data-nav-open aria-label="Buka menu navigasi" aria-controls="mobile-navigation" aria-expanded="false"><x-ui.icon name="menu"/></button>
   @unless(request()->routeIs('orders.index'))
   <form action="{{ route('orders.index') }}" method="GET" class="studio-quick-search" role="search">
    <label for="studio-global-search" class="sr-only">Cari pesanan atau pelanggan</label>
    <x-ui.icon name="search"/>
-   <input id="studio-global-search" name="search" type="search" placeholder="Cari pesanan atau pelanggan..." value="{{ request()->routeIs('orders.index')?request('search'):'' }}" autocomplete="off" aria-label="Cari pesanan atau pelanggan">
+   <input id="studio-global-search" name="search" type="search" placeholder="Cari pesanan…" value="{{ request()->routeIs('orders.index')?request('search'):'' }}" autocomplete="off" aria-label="Cari pesanan atau pelanggan">
    <kbd aria-hidden="true">/</kbd>
   </form>
   @endunless
-  <strong class="studio-mobile-wordmark">Laundryku</strong>
+  <strong class="studio-mobile-wordmark" aria-hidden="true">Laundryku</strong>
  </div>
  <div class="topbar-right">
   <div class="topbar-live-clock" data-live-clock role="timer" aria-label="Tanggal dan waktu Indonesia Barat">
@@ -33,7 +33,10 @@
      <div class="studio-location-form"><x-layout.branch-switcher/></div>
     </details>
     @else
-    <div class="studio-location-details"><x-layout.branch-switcher/></div>
+    <details class="studio-location-details">
+     <summary class="profile-popover-link"><x-ui.icon name="building"/> Cabang kerja <x-ui.icon name="chevron"/></summary>
+     <div class="studio-location-form"><x-layout.branch-switcher/></div>
+    </details>
     @endif
     @endif
     <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="profile-popover-link profile-logout"><x-ui.icon name="logout"/> Keluar akun</button></form>

@@ -1,0 +1,511 @@
+/* Laundryku — Shell
+   Sidebar, topbar, navigasi. Satu definisi, tidak ditimpa lapisan lain. */
+
+/* ============ Sidebar ============ */
+.sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+    /* Satu sumber lebar: variabel aktif mengikuti state ciut/lebar.
+       min-width:0 wajib agar grid item boleh menyusut di bawah lebar isinya. */
+    width: var(--sidebar-active-width);
+    min-width: 0;
+    overflow-x: clip;
+    overflow-y: auto;
+    transition: width var(--duration-sidebar) var(--ease-standard);
+    padding: 0 0 var(--space-4);
+    background: var(--gradient-sidebar);
+    border-right: 0;
+    z-index: var(--z-sidebar);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: var(--radius-pill);
+}
+
+/* Branding = tombol ciutkan. Seluruh area bisa diklik. */
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: calc(100% - 20px);
+    margin: 10px 10px 14px;
+    padding: 10px;
+    font-family: var(--font-sans);
+    color: #FFFFFF;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition:
+        background-color var(--duration-base) var(--ease-standard),
+        transform var(--duration-fast) var(--ease-standard);
+}
+
+.sidebar-brand:hover { background: rgba(255, 255, 255, 0.10); }
+
+.sidebar-brand:active { transform: scale(0.98); }
+
+.sidebar-brand:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
+}
+
+.brand-mark {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
+.brand-word {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+.sidebar-nav {
+    display: grid;
+    gap: 2px;
+    padding: 0 10px;
+}
+
+/* ============ Tautan navigasi ============ */
+.nav-link,
+.nav-group-title {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    min-height: 36px;
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+    color: rgba(255, 255, 255, 0.72);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition:
+        background-color var(--duration-fast) var(--ease-standard),
+        color var(--duration-fast) var(--ease-standard);
+}
+
+.nav-link .icon,
+.nav-group-title .icon {
+    width: var(--icon-md);
+    height: var(--icon-md);
+    color: rgba(255, 255, 255, 0.62);
+    transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.nav-link:hover,
+.nav-group-title:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.10);
+}
+
+.nav-link:hover .icon,
+.nav-group-title:hover .icon { color: #fff; }
+
+/* Menu aktif: bidang putih transparan, teks terang. */
+.nav-link.is-active,
+.nav-link[aria-current="page"] {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    font-weight: var(--weight-semibold);
+}
+
+.nav-link.is-active .icon,
+.nav-link[aria-current="page"] .icon { color: #fff; }
+
+.nav-link.is-active::before,
+.nav-link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 16px;
+    background: var(--aqua-mint);
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+    transform: translateY(-50%);
+}
+
+.nav-current { display: none; }
+
+/* Grup lipat */
+.nav-group > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+}
+
+.nav-group > summary::-webkit-details-marker { display: none; }
+
+.nav-group .chevron {
+    margin-left: auto;
+    width: 14px; height: 14px;
+    color: rgba(255, 255, 255, 0.55);
+    transition: transform var(--duration-base) var(--ease-standard);
+}
+
+.nav-group[open] > summary .chevron { transform: rotate(90deg); }
+
+.nav-group-links {
+    display: grid;
+    gap: 1px;
+    margin: 2px 0 4px 18px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.nav-group-links .nav-link {
+    min-height: 30px;
+    font-size: var(--text-sm);
+    color: rgba(255, 255, 255, 0.64);
+}
+
+/* ============ Topbar ============ */
+.topbar,
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-topbar);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: var(--topbar-height);
+    padding: 0 var(--space-6);
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-default);
+}
+
+.topbar-location {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-right: auto;
+    min-width: 0;
+}
+
+.context-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    color: var(--text-secondary);
+    background: var(--surface-subtle);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition:
+        background-color var(--duration-fast) var(--ease-standard),
+        border-color var(--duration-fast) var(--ease-standard);
+}
+
+.context-chip:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+/* Pencarian */
+.studio-quick-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 240px;
+    max-width: 360px;
+    min-width: 0;
+}
+
+/* Satu container utuh: input mengisi penuh form, ikon & kbd duduk di atasnya.
+   flex-basis 100% wajib — flex item tidak menyusut ke "width: 100%" saja. */
+.studio-quick-search input {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding-left: var(--space-8);
+    padding-right: var(--space-8);
+    font-size: var(--text-base);
+    background: var(--soft-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-input);
+}
+
+.studio-quick-search input:focus-visible { background: var(--surface); }
+
+.studio-quick-search input:focus { background: var(--surface-default); }
+
+/* Ikon di dalam field: posisi absolut agar tidak memakan lebar input. */
+.studio-quick-search > .icon {
+    position: absolute;
+    left: 11px;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.studio-quick-search kbd {
+    position: absolute;
+    right: var(--space-2);
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--surface-default);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xs);
+    pointer-events: none;
+}
+
+/* Jam */
+.topbar-live-clock {
+    display: grid;
+    gap: 1px;
+    flex-shrink: 0;
+    padding-right: var(--space-3);
+    border-right: 1px solid var(--border-default);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.topbar-live-clock [data-clock-date] {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    color: var(--text-muted);
+}
+
+.topbar-live-clock [data-clock-time] {
+    font-size: var(--text-base);
+    font-weight: var(--weight-bold);
+    color: var(--text-primary);
+}
+
+/* Profil */
+.profile-trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.profile-trigger:hover { background: var(--surface-subtle); }
+
+.profile-trigger .avatar {
+    display: grid;
+    place-items: center;
+    width: 32px; height: 32px;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    border-radius: var(--radius-pill);
+    flex-shrink: 0;
+}
+
+.profile-trigger .profile-name {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    line-height: 1.2;
+}
+
+/* Wordmark topbar hanya untuk layar sempit; di desktop logo sidebar sudah ada. */
+.studio-mobile-wordmark {
+    display: none;
+    font-weight: var(--weight-bold);
+    color: var(--text-primary);
+}
+
+/* ============ Navigasi mobile ============ */
+/* Spesifisitas dinaikkan (.topbar ...) agar tidak ditimpa .icon-button generik. */
+.topbar .mobile-menu-button {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px; height: 40px;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.mobile-menu-button:hover { background: var(--surface-subtle); }
+
+.mobile-navigation,
+.navigation-fallback {
+    display: none;
+}
+
+.mobile-navigation[open] {
+    display: block;
+}
+
+/* ============ Drawer mobile ============ */
+.mobile-navigation {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(280px, 82vw);
+    padding: var(--space-4) var(--space-3);
+    margin: 0;
+    background: var(--surface-accent);
+    border: 0;
+    border-right: 1px solid var(--border-default);
+    overflow-y: auto;
+    animation: drawer-in var(--duration-sidebar) var(--ease-out) both;
+}
+
+.mobile-navigation::backdrop {
+    background: rgba(14, 28, 51, 0.42);
+}
+
+/* ============ Responsif ============ */
+@media (max-width: 1024px) {
+    .sidebar.sidebar-desktop {
+        display: none;
+    }
+
+    .topbar .mobile-menu-button {
+        display: inline-grid;
+    }
+
+    .topbar,
+    .topbar {
+        padding: 0 var(--space-4);
+        gap: var(--space-3);
+    }
+
+    .topbar-live-clock { display: none; }
+
+    .studio-quick-search { max-width: none; }
+
+    .studio-mobile-wordmark { display: inline; }
+}
+
+@media (max-width: 640px) {
+    .topbar,
+    .topbar {
+        min-height: 56px;
+        padding: 0 var(--space-3);
+    }
+
+    .studio-quick-search kbd { display: none; }.profile-trigger .profile-name { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-navigation { animation: none; }
+}
+
+/* ============ Sidebar collapsed (72px) ============ */
+/* State diset di <html> oleh skrip inline agar tidak berkedip saat reload.
+   Cukup ubah SATU variabel: sidebar, grid shell, dan topbar ikut menyesuaikan. */
+/* Default ada di tokens.css (:root). Di sini hanya override saat ciut,
+   dengan tambahan :root agar spesifisitasnya pasti lebih tinggi. */
+:root.is-sidebar-collapsed,
+html.is-sidebar-collapsed,
+.is-sidebar-collapsed {
+    --sidebar-active-width: var(--sidebar-width-collapsed);
+}
+
+.app-shell {
+    transition: grid-template-columns var(--duration-sidebar) var(--ease-standard);
+}
+
+/* Ciut: hanya ikon logo, terpusat. */
+.is-sidebar-collapsed .sidebar-brand {
+    justify-content: center;
+    width: calc(100% - 16px);
+    margin: 10px 8px 14px;
+    padding: 8px;
+}
+
+.is-sidebar-collapsed .brand-word { display: none; }
+
+/* Saat ciut: label dan teks menu disembunyikan. */
+.is-sidebar-collapsed .nav-heading,
+.is-sidebar-collapsed .nav-link span:not(.nav-current),
+.is-sidebar-collapsed .nav-group-title span,
+.is-sidebar-collapsed .nav-group .chevron,
+.is-sidebar-collapsed .nav-group > summary > .icon:last-child,
+.is-sidebar-collapsed .nav-group-links {
+    display: none;
+}
+
+/* Submenu saat ciut butuh label: sidebar melebar sementara (.is-sidebar-peek
+   ditambahkan JS saat grup submenu dibuka atau difokus). Tanpa ini, menu
+   Operasional/Laporan/Pengaturan hanya tampil sebagai ikon tanpa nama. */
+.is-sidebar-collapsed.is-sidebar-peek { --sidebar-active-width: var(--sidebar-width); }
+
+.is-sidebar-collapsed.is-sidebar-peek .brand-word,
+.is-sidebar-collapsed.is-sidebar-peek .nav-heading,
+.is-sidebar-collapsed.is-sidebar-peek .nav-link span:not(.nav-current),
+.is-sidebar-collapsed.is-sidebar-peek .nav-group-title span,
+.is-sidebar-collapsed.is-sidebar-peek .nav-group .chevron {
+    display: revert;
+}
+
+/* Isi submenu ikut tampil saat sidebar melebar sementara. */
+.is-sidebar-collapsed.is-sidebar-peek .nav-group-links { display: grid; }
+
+.is-sidebar-collapsed.is-sidebar-peek .nav-link,
+.is-sidebar-collapsed.is-sidebar-peek .nav-group-title {
+    justify-content: flex-start;
+    padding: 0 10px;
+    gap: 9px;
+}
+
+/* Tooltip nama menu saat ciut. Label diambil dari data-label di markup.
+   position: fixed agar tidak menambah scrollWidth sidebar. */
+.is-sidebar-collapsed .nav-link::after,
+.is-sidebar-collapsed .nav-group-title::after {
+    content: attr(data-label);
+    position: fixed;
+    left: calc(var(--sidebar-active-width) + 8px);
+    z-index: var(--z-dropdown);
+    padding: 5px 9px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    color: var(--deep-ocean);
+    background: var(--surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-card);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.is-sidebar-collapsed .nav-link:hover::after,
+.is-sidebar-collapsed .nav-link:focus-visible::after,
+.is-sidebar-collapsed .nav-group-title:hover::after,
+.is-sidebar-collapsed .nav-group-title:focus-visible::after {
+    opacity: 1;
+}
+
+/* Tooltip tidak perlu saat sidebar sedang melebar sementara. */
+.is-sidebar-collapsed.is-sidebar-peek .nav-link::after,
+.is-sidebar-collapsed.is-sidebar-peek .nav-group-title::after { content: none; }
+
+

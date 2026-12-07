@@ -1,6 +1,7 @@
 <?php
 namespace Tests\Feature;
 use App\Models\{Business,Branch,User,Customer,Order,Payment,Expense};
+use App\Support\LocalTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 class ReportExportTest extends TestCase {
@@ -12,9 +13,9 @@ class ReportExportTest extends TestCase {
   $owner=User::create(['business_id'=>$business->id,'name'=>'Pemilik','username'=>'ownerreport','email'=>'ownerreport@example.test','password'=>'password','role'=>'owner','is_active'=>true]);
   $customer=Customer::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'name'=>'Pelanggan']);
   $order=Order::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'customer_id'=>$customer->id,'created_by'=>$owner->id,'order_number'=>'REP-001','subtotal'=>18000,'total'=>18000]);
-  Payment::create(['order_id'=>$order->id,'recorded_by'=>$owner->id,'confirmed_by'=>$owner->id,'method'=>'cash','status'=>'paid','amount'=>18000,'paid_at'=>now()]);
-  Expense::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'created_by'=>$owner->id,'category'=>'Listrik dan air','description'=>'Listrik','amount'=>5000,'expense_date'=>today()]);
-  $params=['start'=>today()->toDateString(),'end'=>today()->toDateString(),'branch_id'=>$branch->id];
+  Payment::create(['order_id'=>$order->id,'recorded_by'=>$owner->id,'confirmed_by'=>$owner->id,'method'=>'cash','status'=>'paid','amount'=>18000,'paid_at'=>LocalTime::now()->startOfDay()->addHours(10)]);
+  Expense::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'created_by'=>$owner->id,'category'=>'Listrik dan air','description'=>'Listrik','amount'=>5000,'expense_date'=>LocalTime::today()]);
+  $params=['start'=>LocalTime::today(),'end'=>LocalTime::today(),'branch_id'=>$branch->id];
   $pdf=$this->actingAs($owner)->get(route('owner.reports.pdf',$params));
   $pdf->assertOk()->assertHeader('content-type','application/pdf');
   $this->assertStringStartsWith('%PDF', $pdf->getContent());
@@ -34,8 +35,8 @@ class ReportExportTest extends TestCase {
   $owner=User::create(['business_id'=>$business->id,'name'=>'Pemilik','username'=>'ownerformula','email'=>'ownerformula@example.test','password'=>'password','role'=>'owner','is_active'=>true]);
   $customer=Customer::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'name'=>'=SUM(1,2)']);
   $order=Order::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'customer_id'=>$customer->id,'created_by'=>$owner->id,'order_number'=>'REPX-001','subtotal'=>18000,'total'=>18000]);
-  Payment::create(['order_id'=>$order->id,'recorded_by'=>$owner->id,'confirmed_by'=>$owner->id,'method'=>'cash','status'=>'paid','amount'=>18000,'paid_at'=>now()]);
-  Expense::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'created_by'=>$owner->id,'category'=>'Listrik dan air','description'=>'=SUM(2,3)','amount'=>5000,'expense_date'=>today()]);
+  Payment::create(['order_id'=>$order->id,'recorded_by'=>$owner->id,'confirmed_by'=>$owner->id,'method'=>'cash','status'=>'paid','amount'=>18000,'paid_at'=>LocalTime::now()->startOfDay()->addHours(10)]);
+  Expense::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'created_by'=>$owner->id,'category'=>'Listrik dan air','description'=>'=SUM(2,3)','amount'=>5000,'expense_date'=>LocalTime::today()]);
 
   $this->actingAs($owner);
   $xlsx=$this->get(route('owner.reports.excel',['branch_id'=>$branch->id]))->assertOk();
@@ -65,7 +66,7 @@ class ReportExportTest extends TestCase {
   $name='safe\\";=1+1;tail';
   $customer=Customer::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'name'=>$name]);
   $order=Order::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'customer_id'=>$customer->id,'created_by'=>$owner->id,'order_number'=>'CSVS-001','subtotal'=>18000,'total'=>18000]);
-  Payment::create(['order_id'=>$order->id,'recorded_by'=>$owner->id,'confirmed_by'=>$owner->id,'method'=>'cash','status'=>'paid','amount'=>18000,'paid_at'=>now()]);
+  Payment::create(['order_id'=>$order->id,'recorded_by'=>$owner->id,'confirmed_by'=>$owner->id,'method'=>'cash','status'=>'paid','amount'=>18000,'paid_at'=>LocalTime::now()->startOfDay()->addHours(10)]);
   $csv=$this->actingAs($owner)->get(route('owner.reports.export',['branch_id'=>$branch->id]))->assertOk()->streamedContent();
   $rows=array_map(fn($line)=>str_getcsv($line,';','"',''),explode("\n",trim(substr($csv,3))));
   $this->assertCount(6,$rows[1]);

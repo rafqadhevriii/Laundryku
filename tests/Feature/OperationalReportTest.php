@@ -14,11 +14,11 @@ class OperationalReportTest extends TestCase {
   $cashier=User::create(['business_id'=>$business->id,'branch_id'=>$a->id,'name'=>'Kasir','username'=>'opscashier','email'=>'opscashier@example.test','password'=>'password','role'=>'cashier','is_active'=>true]);
   $ca=Customer::create(['business_id'=>$business->id,'branch_id'=>$a->id,'name'=>'Pelanggan Alfa']);
   $cb=Customer::create(['business_id'=>$business->id,'branch_id'=>$b->id,'name'=>'Pelanggan Beta']);
-  Order::create(['business_id'=>$business->id,'branch_id'=>$a->id,'customer_id'=>$ca->id,'created_by'=>$cashier->id,'order_number'=>'OPS-A-001','status'=>'processing','estimated_at'=>now()->subDay(),'subtotal'=>10000,'total'=>10000]);
-  Order::create(['business_id'=>$business->id,'branch_id'=>$b->id,'customer_id'=>$cb->id,'created_by'=>$owner->id,'order_number'=>'OPS-B-001','status'=>'processing','estimated_at'=>now()->subDay(),'subtotal'=>10000,'total'=>10000]);
+  Order::create(['business_id'=>$business->id,'branch_id'=>$a->id,'customer_id'=>$ca->id,'created_by'=>$cashier->id,'order_number'=>'OPS-A-001','created_at'=>\App\Support\LocalTime::now()->startOfDay()->addMinutes(1),'status'=>'processing','estimated_at'=>now()->subDay(),'subtotal'=>10000,'total'=>10000]);
+  Order::create(['business_id'=>$business->id,'branch_id'=>$b->id,'customer_id'=>$cb->id,'created_by'=>$owner->id,'order_number'=>'OPS-B-001','created_at'=>\App\Support\LocalTime::now()->startOfDay()->addMinutes(1),'status'=>'processing','estimated_at'=>now()->subDay(),'subtotal'=>10000,'total'=>10000]);
   InventoryItem::create(['business_id'=>$business->id,'branch_id'=>$a->id,'name'=>'Deterjen Alfa','category'=>'Deterjen','unit'=>'liter','quantity'=>1,'minimum_quantity'=>2]);
   InventoryItem::create(['business_id'=>$business->id,'branch_id'=>$b->id,'name'=>'Deterjen Beta','category'=>'Deterjen','unit'=>'liter','quantity'=>1,'minimum_quantity'=>2]);
-  $params=['start'=>today()->toDateString(),'end'=>today()->toDateString(),'branch_id'=>$a->id];
+  $params=['start'=>\App\Support\LocalTime::today(),'end'=>\App\Support\LocalTime::today(),'branch_id'=>$a->id];
   $this->actingAs($owner)->get(route('owner.operational.index',$params))->assertOk()->assertSee('OPS-A-001')->assertSee('Deterjen Alfa')->assertDontSee('OPS-B-001')->assertDontSee('Deterjen Beta');
   $excel=$this->get(route('owner.operational.excel',$params));
   $excel->assertOk()->assertHeader('content-type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -33,7 +33,7 @@ class OperationalReportTest extends TestCase {
   $branch=Branch::create(['business_id'=>$business->id,'name'=>'=SUM(2,2)','code'=>'F']);
   $owner=User::create(['business_id'=>$business->id,'name'=>'Pemilik','username'=>'opsformula','email'=>'opsformula@example.test','password'=>'password','role'=>'owner','is_active'=>true]);
   $customer=Customer::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'name'=>'=SUM(3,3)']);
-  Order::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'customer_id'=>$customer->id,'created_by'=>$owner->id,'order_number'=>'OPSF-001','status'=>'processing','estimated_at'=>now()->subDay(),'subtotal'=>10000,'total'=>10000]);
+  Order::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'customer_id'=>$customer->id,'created_by'=>$owner->id,'order_number'=>'OPSF-001','created_at'=>\App\Support\LocalTime::now()->startOfDay()->addMinutes(1),'status'=>'processing','estimated_at'=>now()->subDay(),'subtotal'=>10000,'total'=>10000]);
   InventoryItem::create(['business_id'=>$business->id,'branch_id'=>$branch->id,'name'=>'=SUM(4,4)','category'=>'Deterjen','unit'=>'liter','quantity'=>1,'minimum_quantity'=>2]);
   $response=$this->actingAs($owner)->get(route('owner.operational.excel',['branch_id'=>$branch->id]))->assertOk();
   $tmp=tempnam(sys_get_temp_dir(),'ops');file_put_contents($tmp,$response->streamedContent());

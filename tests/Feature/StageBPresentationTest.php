@@ -41,7 +41,8 @@ class StageBPresentationTest extends TestCase {
   $this->actingAs($this->cashier)->post(route('orders.store'),['customer_id'=>$order->customer_id,'total'=>1,'items'=>[['service_id'=>$kg->id,'quantity'=>2.5],['service_id'=>$item->id,'quantity'=>2]]])->assertSessionHasNoErrors()->assertRedirect();
   $created=Order::latest('id')->firstOrFail();
   $this->assertEquals('50000.00',$created->total);
-  $this->assertSame(now()->addHours(48)->toDateTimeString(),$created->estimated_at->toDateTimeString());
+  // estimated_at tampil WIB (trait ShowsLocalTime); bandingkan dalam zona yang sama.
+  $this->assertSame(\App\Support\LocalTime::now()->addHours(48)->toDateTimeString(),$created->estimated_at->toDateTimeString());
   $this->get(route('orders.show',$created->id))->assertOk()->assertSee('Rp 50.000,00')->assertSee('Progres pengerjaan');
  }
  public function test_detail_payment_actions_follow_current_state_role_and_existing_receipt_routes():void {

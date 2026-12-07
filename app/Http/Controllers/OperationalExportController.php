@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 use App\Models\{Order,InventoryItem,CashShift,InventoryMovement};
 use App\Support\SpreadsheetText;
+use App\Support\LocalTime;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -10,13 +11,14 @@ class OperationalExportController extends Controller {
  public function excel(Request $request){
   $u=$request->user();
   $input=$request->validate(['start'=>['nullable','date'],'end'=>['nullable','date','after_or_equal:start'],'branch_id'=>['nullable',Rule::exists('branches','id')->where('business_id',$u->business_id)]]);
-  $start=$input['start']??now()->startOfMonth()->toDateString();
-  $end=$input['end']??now()->toDateString();
+  $start=$input['start']??LocalTime::startOfMonth();
+  $end=$input['end']??LocalTime::today();
+  [$fromUtc,$toUtc]=LocalTime::periodBounds($start,$end);
   $branch=app(\App\Services\ActiveBranchContext::class)->reportBranch($request,$input['branch_id']??null);
-  $orders=Order::where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch))->whereDate('created_at','>=',$start)->whereDate('created_at','<=',$end);
+  $orders=Order::where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch))->whereBetween('created_at',[$fromUtc,$toUtc]);
   $stock=InventoryItem::where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch));
-  $shifts=CashShift::where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch))->whereDate('opened_at','>=',$start)->whereDate('opened_at','<=',$end);
-  $moves=InventoryMovement::whereHas('item',fn($q)=>$q->where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch)))->whereDate('created_at','>=',$start)->whereDate('created_at','<=',$end);
+  $shifts=CashShift::where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch))->whereBetween('opened_at',[$fromUtc,$toUtc]);
+  $moves=InventoryMovement::whereHas('item',fn($q)=>$q->where('business_id',$u->business_id)->when($branch,fn($q)=>$q->where('branch_id',$branch)))->whereBetween('created_at',[$fromUtc,$toUtc]);
   $book=new Spreadsheet();
   $summary=$book->getActiveSheet();$summary->setTitle('Ringkasan');
   $branchName=$branch?$u->business->branches()->whereKey($branch)->value('name'):'Semua cabang';
@@ -30,7 +32,7 @@ class OperationalExportController extends Controller {
   $summary->fromArray(['Selisih kas shift ditutup',(float)(clone $shifts)->whereIn('status',['submitted','reviewed'])->sum('difference')],null,'A'.++$row);
   $overdue=$book->createSheet();$overdue->setTitle('Pesanan Terlambat');
   $overdue->fromArray(['Nomor','Cabang','Pelanggan','Status','Estimasi selesai'],null,'A1');$row=2;
-  foreach((clone $orders)->with('customer','branch')->whereIn('status',['received','processing'])->whereNotNull('estimated_at')->where('estimated_at','<',now())->orderBy('estimated_at')->cursor() as $o){
+  foreach((clone $orders)->with('customer','branch')->whereIn('status',['received','processing'])->whereNotNull('estimated_at')->where('estimated_at','<',LocalTime::now())->orderBy('estimated_at')->cursor() as $o){
    $overdue->fromArray([null,null,null,$o->status,$o->estimated_at?->format('Y-m-d H:i')],null,'A'.$row);
    SpreadsheetText::set($overdue,'A'.$row,$o->order_number);
    SpreadsheetText::set($overdue,'B'.$row,$o->branch?->name);

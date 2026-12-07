@@ -3,85 +3,243 @@
 @section('content')
 @php
 $metricMap=collect($stats)->keyBy('label');
+$val = fn($key) => $metricMap->get($key)['value'] ?? 0;
+$revenue = $val('Pembayaran diterima hari ini');
+$ordersToday = $val('Pesanan hari ini');
+$inProgress = $val('Sedang diproses');
+$ready = $val('Siap diambil');
 $cards=[
- ['label'=>'Pesanan hari ini','key'=>'Pesanan hari ini','icon'=>'bag','tone'=>'violet','href'=>route('orders.index')],
- ['label'=>'Sedang diproses','key'=>'Sedang diproses','icon'=>'clock','tone'=>'blue','href'=>route('orders.index')],
- ['label'=>'Siap diambil','key'=>'Siap diambil','icon'=>'check','tone'=>'orange','href'=>route('orders.index')],
- ['label'=>'Pendapatan hari ini','key'=>'Pembayaran diterima hari ini','icon'=>'chart','tone'=>'green','href'=>$user->isOwner()?route('owner.reports.index'):route('orders.index')],
+ ['label'=>'Pesanan hari ini','value'=>$ordersToday,'icon'=>'bag','tone'=>'blue','hint'=>'Masuk hari ini','href'=>route('orders.index')],
+ ['label'=>'Sedang diproses','value'=>$inProgress,'icon'=>'clock','tone'=>'warning','hint'=>'Sedang dikerjakan','href'=>route('orders.index')],
+ ['label'=>'Siap diambil','value'=>$ready,'icon'=>'check','tone'=>'success','hint'=>'Menunggu diambil','href'=>route('orders.index')],
 ];
 $needsAttention=$overdue->count()+$lowStock->count();
+$totalToday = (int) preg_replace('/\D/','', (string) $ordersToday);
+$peak = 0; $peakDay = null;
+foreach ($revenueHistory as $d) { if ($d['total'] > $peak) { $peak = $d['total']; $peakDay = $d['dayName']; } }
 @endphp
-<div class="studio-dashboard">
- <header class="studio-welcome">
-  <div>
-   <p class="studio-eyebrow"><span class="studio-online-indicator"></span>Selamat datang kembali, {{ Str::before($user->name,' ') }}</p>
-   <h1>Dashboard <span aria-hidden="true">✦</span></h1>
-  </div>
-  @if($user->isOwner() && $activeBranchId===null)
-  <x-ui.button type="button" icon="plus" class="studio-primary-action" data-open-branch>Buat pesanan</x-ui.button>
-  @else
-  <x-ui.button :href="route('orders.create')" icon="plus" class="studio-primary-action">Buat pesanan</x-ui.button>
-  @endif
- </header>
+<div class="bento {{ $user->isOwner() ? 'bento-cols-4' : 'bento-cols-3' }}">
 
- <section class="studio-stats" aria-label="Ringkasan hari ini">
- @foreach($cards as $card)
- <a href="{{ $card['href'] }}" class="studio-stat studio-{{ $card['tone'] }}">
-  <span class="studio-stat-top"><span class="studio-stat-icon"><x-ui.icon :name="$card['icon']"/></span><x-ui.icon name="arrow"/></span>
-  <span class="studio-stat-value">{{ $metricMap->get($card['key'])['value'] ?? 0 }}</span>
-  <span class="studio-stat-label">{{ $card['label'] }}</span>
+ {{-- Hero: sapaan, aksi utama, ilustrasi --}}
+ <section class="bento-hero">
+  <div class="bento-hero-copy">
+   <h1 class="bento-hero-title">Selamat datang, {{ Str::before($user->name,' ') }}</h1>
+   <p class="bento-hero-sub">{{ $user->isOwner() ? 'Pantau pesanan dan pendapatan usaha Anda dalam satu tampilan.' : 'Pantau pesanan yang perlu Anda kerjakan hari ini.' }}</p>
+  </div>
+  
+  <div class="bento-hero-action">
+   @if($user->isOwner() && $activeBranchId===null)
+   <x-ui.button type="button" icon="plus" class="bento-cta" data-open-branch>Buat pesanan</x-ui.button>
+   @else
+   <x-ui.button :href="route('orders.create')" icon="plus" class="bento-cta">Buat pesanan</x-ui.button>
+   @endif
+  </div>
+  </section>
+
+ {{-- Primary statistik: gradient biru --}}
+ @if($user->isOwner())
+ <a href="{{ route('owner.reports.index') }}" class="bento-stat bento-stat-primary" aria-label="Pendapatan hari ini: {{ $revenue }}. Buka laporan">
+  <span class="bento-stat-head">
+   <span class="bento-stat-label">Pendapatan hari ini</span>
+   <span class="bento-icon bento-icon-light"><x-ui.icon name="chart"/></span>
+  </span>
+  <span class="bento-stat-value">{{ $revenue }}</span>
+  <span class="bento-stat-foot" aria-hidden="true"><x-ui.icon name="arrow"/></span>
+ </a>
+ @else
+ <a href="{{ route('orders.index') }}" class="bento-stat bento-stat-primary" aria-label="Siap diambil: {{ $ready }}. Buka daftar pesanan">
+  <span class="bento-stat-head">
+   <span class="bento-stat-label">Siap diambil</span>
+   <span class="bento-icon bento-icon-light"><x-ui.icon name="check"/></span>
+  </span>
+  <span class="bento-stat-value">{{ $ready }}</span>
+  <span class="bento-stat-foot" aria-hidden="true"><x-ui.icon name="arrow"/></span>
+ </a>
+ @endif
+
+ {{-- Statistik lain: kartu putih, ikon semantik --}}
+ @php
+  /* Kasir: "Siap diambil" sudah jadi kartu utama, jadi tidak diulang. */
+  $sideCards = $user->isOwner() ? $cards : array_values(array_filter($cards, fn($c) => $c['label'] !== 'Siap diambil'));
+ @endphp
+ @foreach($sideCards as $card)
+ <a href="{{ $card['href'] }}" class="bento-stat bento-stat-plain is-{{ $card['tone'] }}" aria-label="{{ $card['label'] }}: {{ $card['value'] }}. Buka {{ $card['href'] === route('orders.index') ? 'daftar pesanan' : 'laporan' }}">
+  <span class="bento-stat-head">
+   <span class="bento-stat-label">{{ $card['label'] }}</span>
+   <span class="bento-icon tone-{{ $card['tone'] }}"><x-ui.icon :name="$card['icon']"/></span>
+  </span>
+  <span class="bento-stat-value">{{ $card['value'] }}</span>
+  <span class="bento-stat-foot" aria-hidden="true"><x-ui.icon name="arrow"/></span>
  </a>
  @endforeach
- </section>
 
- <div class="studio-insights {{ !$user->isOwner()?'studio-insights-single':'' }}">
+ {{-- Analitik: area chart (kiri lebar) --}}
  @if($user->isOwner())
- <section class="studio-panel studio-chart-panel" aria-labelledby="studio-chart-title">
-  <div class="studio-panel-heading"><div><h2 id="studio-chart-title">Tren pendapatan</h2><span>7 hari terakhir</span></div><a class="studio-link" href="{{ route('owner.reports.index') }}">Laporan <x-ui.icon name="arrow"/></a></div>
-  @if($maxRevenue>0)
-  <div class="studio-chart" role="img" aria-label="Pendapatan harian tujuh hari terakhir. @foreach($revenueHistory as $day){{ $day['date'] }}: Rp {{ number_format($day['total'],0,',','.') }}. @endforeach">
-  @foreach($revenueHistory as $day)
-   <div class="studio-chart-slot" title="{{ $day['date'] }}: Rp {{ number_format($day['total'],0,',','.') }}">
-    <span class="studio-chart-track"><span class="studio-chart-bar" style="--bar-height:{{ $day['total']>0?max(4,($day['total']/$maxRevenue)*100):0 }}%; --bar-order:{{ $loop->index }}"></span></span>
-    <span class="studio-chart-label">{{ $day['day'] }}</span>
+ <section class="bento-panel bento-chart {{ $needsAttention ? '' : 'bento-chart-wide' }}" aria-labelledby="chart-title">
+  <header class="bento-panel-head">
+   <div>
+    <h2 id="chart-title">Tren pendapatan</h2>
+    <p>7 hari terakhir</p>
    </div>
-  @endforeach
+   <a class="bento-link" href="{{ route('owner.reports.index') }}">Laporan <x-ui.icon name="arrow"/></a>
+  </header>
+  @if($maxRevenue>0)
+  @php
+   /* Grafik dari data nyata revenueHistory. Skala Y "nice" supaya label rupiah bulat.
+      preserveAspectRatio dilepas agar lingkaran tidak menjadi elips saat diskalakan. */
+   $labels = count($revenueHistory);
+   $w = 520; $hgt = 132;
+   $padL = 46; $padR = 10; $padT = 12; $padB = 6;
+
+   $rawMax = max(1, $maxRevenue);
+   $step = 10000;
+   foreach ([10000, 25000, 50000, 100000, 250000, 500000, 1000000] as $cand) {
+       if ($rawMax / $cand <= 4) { $step = $cand; break; }
+       $step = $cand;
+   }
+   $axisMax = max($step, (int) (ceil($rawMax / $step) * $step));
+   $ticks = [];
+   for ($tv = 0; $tv <= $axisMax; $tv += $step) { $ticks[] = $tv; }
+
+   $plotW = $w - $padL - $padR;
+   $plotH = $hgt - $padT - $padB;
+   /* Titik menempel di tepi plot (bukan tengah slot) agar garis mengisi
+      seluruh lebar panel; label hari memakai kolom yang sama lebarnya. */
+   $step = $labels > 1 ? $plotW / ($labels - 1) : 0;
+   $pts = [];
+   foreach ($revenueHistory as $idx => $day) {
+       $x = $padL + $step * $idx;
+       $y = $padT + $plotH - (($day['total'] / $axisMax) * $plotH);
+       $pts[] = ['x' => round($x, 2), 'y' => round($y, 2), 'iso' => $day['iso'],
+                 'day' => $day['day'], 'dayName' => $day['dayName'],
+                 'date' => $day['date'], 'total' => $day['total']];
+   }
+   $line = implode(' ', array_map(fn($p) => $p['x'].','.$p['y'], $pts));
+   $area = $line.' '.end($pts)['x'].','.($padT + $plotH).' '.$pts[0]['x'].','.($padT + $plotH);
+   $fmtShort = fn($v) => $v >= 1000000 ? number_format($v/1000000, 1, ',', '.').' jt'
+                     : ($v >= 1000 ? number_format($v/1000, 0, ',', '.').' rb' : (string) $v);
+  @endphp
+  <div class="bento-area" role="group" aria-label="Grafik pendapatan tujuh hari terakhir">
+   {{-- preserveAspectRatio="none": SVG mengisi lebar panel tanpa memusatkan
+        konten di tengah. Sumbu Y tidak ikut melar karena r titik dikoreksi
+        dengan vector-effect dan tinggi SVG tetap. --}}
+   <div class="chart-plot">
+   <svg class="bento-area-svg" viewBox="0 0 {{ $w }} {{ $hgt }}" preserveAspectRatio="none" role="img"
+        aria-label="Pendapatan harian tujuh hari terakhir. @foreach($pts as $p){{ $p['date'] }}: Rp {{ number_format($p['total'],0,',','.') }}. @endforeach">
+    <defs>
+     <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1872C3" stop-opacity="0.38"/>
+      <stop offset="0.6" stop-color="#38B9CF" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#95DDE2" stop-opacity="0.06"/>
+     </linearGradient>
+     <linearGradient id="chartStroke" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1872C3"/>
+      <stop offset="1" stop-color="#38B9CF"/>
+     </linearGradient>
+    </defs>
+    {{-- Gridline saja. Label sumbu Y dirender sebagai HTML agar tidak
+         ikut melar horizontal saat preserveAspectRatio="none". --}}
+    @foreach($ticks as $tv)
+    @php $gy = $padT + $plotH - (($tv / $axisMax) * $plotH); @endphp
+    <line class="chart-grid" x1="0" y1="{{ $gy }}" x2="{{ $w }}" y2="{{ $gy }}"/>
+    @endforeach
+    <polygon points="{{ $area }}" fill="url(#chartFill)"/>
+    <polyline points="{{ $line }}" fill="none" stroke="url(#chartStroke)" stroke-width="2"
+              stroke-linejoin="round" stroke-linecap="round"/>
+   </svg>
+   <div class="chart-yaxis" aria-hidden="true">
+    @foreach($ticks as $tv)
+    @php $gyPct = (($padT + $plotH - (($tv / $axisMax) * $plotH)) / $hgt) * 100; @endphp
+    <span style="top: {{ round($gyPct, 2) }}%">{{ $fmtShort($tv) }}</span>
+    @endforeach
+   </div>
+   <div class="chart-points">
+    @foreach($pts as $k => $p)
+    @php
+        /* Titik digambar sebagai HTML, bukan SVG: sumbu X SVG melar
+           (preserveAspectRatio=none) sehingga <circle> akan menjadi elips. */
+        $leftPct = (($p['x'] - $padL) / max(1, $plotW)) * 100;
+        $topPct = ($p['y'] / $hgt) * 100;
+    @endphp
+    <a class="chart-point" tabindex="0" role="button" href="#"
+       style="left: {{ round($leftPct, 3) }}%; top: {{ round($topPct, 2) }}%"
+       data-tip="{{ $p['dayName'] }}, {{ \Illuminate\Support\Carbon::parse($p['iso'])->locale('id')->translatedFormat('d M Y') }}&#10;Rp {{ number_format($p['total'],0,',','.') }}"
+       aria-label="{{ $p['date'] }}: Rp {{ number_format($p['total'],0,',','.') }}">
+     <span class="chart-dot"></span>
+    </a>
+    @endforeach
+   </div>
+   <div class="bento-area-days" aria-hidden="true" style="margin-left:44px">
+    @foreach($pts as $p)
+    {{-- Persentase relatif terhadap lebar plot, sama dengan koordinat SVG. --}}
+    <span style="left: {{ round((($p['x'] - $padL) / max(1, $plotW)) * 100, 3) }}%">{{ $p['day'] }}</span>
+    @endforeach
+   </div>
+   <div class="chart-tip" role="status" aria-live="polite" hidden></div>
   </div>
+
+  <p class="bento-chart-note">Tertinggi {{ $peakDay }} · Rp {{ number_format($peak,0,',','.') }}</p>
   @else
-  <div class="studio-chart-empty"><x-ui.icon name="chart"/><span>Belum ada pembayaran lunas minggu ini.</span></div>
+  <div class="bento-empty">
+   <x-ui.icon name="chart"/>
+   <span>Belum ada pembayaran lunas minggu ini.</span>
+  </div>
   @endif
  </section>
  @endif
 
- <section class="studio-panel studio-priority-panel" aria-labelledby="studio-priority-title">
-  <div class="studio-panel-heading"><div><h2 id="studio-priority-title">Butuh tindakan</h2><span>{{ $needsAttention ? $needsAttention.' hal perlu dicek':'Semua terkendali' }}</span></div>
-  @if($needsAttention)<span class="studio-priority-number">{{ $needsAttention }}</span>@endif
-  </div>
-  @if(!$needsAttention)
-  <div class="studio-priority-empty"><span class="studio-success-emoji" aria-hidden="true">✓</span><strong>Operasional lancar</strong></div>
-  @else
-  <ul class="studio-priority-items">
-  @foreach($overdue as $order)
-   <li><span class="studio-priority-icon studio-priority-late"><x-ui.icon name="clock"/></span><span><strong><a href="{{ route('orders.show',$order) }}">{{ $order->order_number }}</a></strong><small>Pesanan melewati estimasi</small></span><x-ui.icon name="chevron"/></li>
-  @endforeach
-  @foreach($lowStock as $item)
-   <li><span class="studio-priority-icon studio-priority-stock"><x-ui.icon name="box"/></span><span><strong><a href="{{ route('inventory.index') }}">{{ $item->name }}</a></strong><small>Stok tersisa {{ number_format($item->quantity,2,',','.') }} {{ $item->unit }}</small></span><x-ui.icon name="chevron"/></li>
-  @endforeach
+ {{-- Perlu dicek --}}
+ @if($needsAttention)
+ <section class="bento-panel bento-attention" aria-labelledby="attn-title">
+  <header class="bento-panel-head">
+   <div>
+    <h2 id="attn-title">Perlu dicek</h2>
+    <p>{{ $needsAttention }} hal</p>
+   </div>
+  </header>
+  <ul class="bento-attention-list">
+   @foreach($overdue as $order)
+   <li>
+    <span class="bento-icon tone-warning"><x-ui.icon name="clock"/></span>
+    <span class="bento-attention-text"><a href="{{ route('orders.show',$order) }}">{{ $order->order_number }}</a><small>Lewat estimasi</small></span>
+   </li>
+   @endforeach
+   @foreach($lowStock as $item)
+   <li>
+    <span class="bento-icon tone-danger"><x-ui.icon name="box"/></span>
+    <span class="bento-attention-text"><a href="{{ route('inventory.index') }}">{{ $item->name }}</a><small>Stok {{ number_format($item->quantity,2,',','.') }} {{ $item->unit }}</small></span>
+   </li>
+   @endforeach
   </ul>
-  @endif
  </section>
- </div>
+ @endif
 
- <section class="studio-panel studio-orders-panel" aria-labelledby="studio-orders-title">
-  <div class="studio-panel-heading"><div><h2 id="studio-orders-title">Pesanan terbaru</h2></div><a href="{{ route('orders.index') }}" class="studio-link">Semua pesanan <x-ui.icon name="arrow"/></a></div>
+ {{-- Pesanan terbaru: bentang penuh --}}
+ <section class="bento-panel bento-orders" aria-labelledby="orders-title">
+  <header class="bento-panel-head">
+   <div>
+    <h2 id="orders-title">Pesanan terbaru</h2>
+    <p>Terakhir masuk · {{ $recent->count() }} pesanan</p>
+   </div>
+   <a class="bento-link" href="{{ route('orders.index') }}">Semua pesanan <x-ui.icon name="arrow"/></a>
+  </header>
   @if($recent->isEmpty())
-  <x-ui.empty-state title="Belum ada pesanan." description="Mulai dengan menambahkan pesanan laundry." icon="bag"/>
+  <div class="bento-empty">
+   <x-ui.icon name="bag"/>
+   <span>Belum ada pesanan. Mulai dengan membuat pesanan baru.</span>
+  </div>
   @else
-  <div class="table-wrap studio-order-table"><table>
+  <div class="table-wrap bento-table"><table>
    <caption class="sr-only">Daftar pesanan terbaru</caption>
-   <thead><tr><th scope="col">Pesanan</th><th scope="col">Pelanggan</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Detail</th></tr></thead>
+   <thead><tr><th scope="col">Pesanan</th><th scope="col">Pelanggan</th><th scope="col">Status</th><th scope="col" class="money">Total</th><th scope="col" aria-label="Aksi"></th></tr></thead>
    <tbody>@foreach($recent as $order)
-   <tr><th scope="row"><a href="{{ route('orders.show',$order) }}">{{ $order->order_number }}</a></th><td>{{ $order->customer?->name ?? 'Tanpa nama' }}</td><td><x-ui.status-badge :status="$order->status"/></td><td class="money">Rp {{ number_format($order->total,0,',','.') }}</td><td><a class="studio-row-action" href="{{ route('orders.show',$order) }}" aria-label="Buka pesanan {{ $order->order_number }}"><x-ui.icon name="arrow"/></a></td></tr>
+   <tr>
+    <th scope="row"><a href="{{ route('orders.show',$order) }}">{{ $order->order_number }}</a></th>
+    <td>{{ $order->customer?->name ?? 'Tanpa nama' }}</td>
+    <td><x-ui.status-badge :status="$order->status"/></td>
+    <td class="money">Rp {{ number_format($order->total,0,',','.') }}</td>
+    <td class="cell-action"><a class="bento-row-action" href="{{ route('orders.show',$order) }}" aria-label="Buka pesanan {{ $order->order_number }}"><x-ui.icon name="arrow"/></a></td>
+   </tr>
    @endforeach</tbody>
   </table></div>
   @endif
