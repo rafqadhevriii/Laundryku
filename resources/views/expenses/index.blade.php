@@ -8,7 +8,7 @@
 <div class="module-split">
 @if($activeBranchId===null)<x-ui.branch-required/>
 @else
-<section class="card"><h2>Catat pengeluaran</h2>
+<section class="card"><x-ui.section-header title="Catat pengeluaran"/>
 <form method="POST" action="{{ route('expenses.store') }}" class="module-form">@csrf
 <x-ui.select name="category" label="Kategori (wajib)" required>@foreach(['Listrik dan air','Deterjen dan bahan pencuci','Perawatan mesin','Sewa tempat','Operasional lain'] as $category)<option value="{{ $category }}" @selected(old('category')===$category)>{{ $category }}</option>@endforeach</x-ui.select>
 <x-ui.form-control name="description" label="Keterangan (wajib)" maxlength="255" required hint="Contoh: pembelian kemasan atau tagihan listrik."/>

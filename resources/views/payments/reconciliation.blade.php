@@ -2,8 +2,13 @@
 @section('title','Rekonsiliasi Pembayaran Tunai Historis')
 @section('content')
 <div class="module-stack">
-<x-ui.section-header title="Tinjau tunai historis berdasarkan bukti" description="Pembayaran tidak dihubungkan otomatis. Keputusan dan alasan tersimpan pada riwayat, tanpa menggandakan pendapatan."/>
-<x-ui.workspace-context/>
+<section class="card reconciliation-hero">
+ <div class="reconciliation-hero-copy">
+  <span class="reconciliation-eyebrow">KEUANGAN · KONTROL PEMBAYARAN</span>
+  <x-ui.section-header class="reconciliation-hero-heading" title="Tinjau tunai historis berdasarkan bukti" description="Pembayaran tidak dihubungkan otomatis. Keputusan dan alasan tersimpan pada riwayat, tanpa menggandakan pendapatan."/>
+ </div>
+ <x-ui.workspace-context/>
+</section>
 <x-ui.form-feedback/>
 <div class="module-kpis">
 <x-ui.kpi label="Belum ditinjau" :value="'Rp '.number_format($summary['unreviewed'],0,',','.')" context="Sesuai filter cabang, tanggal & pesanan" tone="warning" icon="clock"/>

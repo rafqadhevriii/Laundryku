@@ -6,7 +6,7 @@
 
 <x-ui.form-feedback/>
 <div class="module-split">
-<section class="card"><h2>Tambah kasir</h2><form method="POST" action="{{ route('owner.cashiers.store') }}" class="module-form">@csrf
+<section class="card"><x-ui.section-header title="Tambah kasir"/><form method="POST" action="{{ route('owner.cashiers.store') }}" class="module-form">@csrf
 <x-ui.form-control name="name" label="Nama (wajib)" required maxlength="255" autocomplete="name"/>
 <x-ui.form-control name="username" label="Username (wajib)" required minlength="3" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" hint="3–50 karakter, gunakan huruf, angka, tanda hubung atau garis bawah. Harus unik."/>
 <x-ui.form-control name="email" label="Email (wajib)" type="email" required maxlength="255" autocomplete="email" hint="Gunakan email yang belum dipakai akun lain."/>

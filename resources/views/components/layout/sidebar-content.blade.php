@@ -7,12 +7,12 @@
         aria-controls="app-sidebar"
         aria-expanded="true"
         aria-label="Ciutkan sidebar">
- <img class="brand-mark" src="{{ asset('brand/laundryku-mark-inverse.svg') }}" alt="" width="28" height="28" aria-hidden="true">
+ <img class="brand-mark" src="{{ asset('brand/laundryku-mark.svg') }}" alt="" width="28" height="28" aria-hidden="true">
  <span class="brand-word">Laundryku</span>
 </button>
 @else
 <div class="sidebar-brand">
- <img class="brand-mark" src="{{ asset('brand/laundryku-mark-inverse.svg') }}" alt="" width="28" height="28" aria-hidden="true">
+ <img class="brand-mark" src="{{ asset('brand/laundryku-mark.svg') }}" alt="" width="28" height="28" aria-hidden="true">
  <span class="brand-word">Laundryku</span>
 </div>
 @endif

@@ -4,6 +4,169 @@ import './confirm-actions';
 
 document.documentElement.classList.add('js');
 
+/* ============ Global scroll reveal / stagger ============ */
+/* Every app route uses the same outer card, grid, form and page primitives.
+   Only the outermost visible surface is revealed, preventing nested cards
+   from animating twice. Content is never hidden unless the observer is ready. */
+{
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    if (!reducedMotion.matches && 'IntersectionObserver' in window) {
+        const selector = [
+            '.app-body .main .page-heading',
+            '.app-body .main .operation-intro',
+            '.app-body .main .coach-order-intro',
+            '.app-body .main .composer-intro',
+            '.app-body .main .filter-toolbar',
+            '.app-body .main .card',
+            '.app-body .main .kpi-card',
+            '.app-body .main .bento-hero',
+            '.app-body .main .bento-stat',
+            '.app-body .main .bento-panel',
+            '.app-body .main .bento-attention',
+            '.app-body .main .module-context',
+            '.app-body .main .module-help',
+            '.app-body .main .module-facts',
+            '.app-body .main .module-form-card',
+            '.app-body .main .studio-panel',
+            '.app-body .main .stock-card',
+            '.app-body .main .qris-panel',
+            '.app-body .main .shift-review',
+            '.app-body .main .order-preview',
+            '.app-body .main .studio-customer-card',
+            '.app-body .main .table-wrap',
+            '.app-body .main .identity-list',
+            '.app-body .main .composer-summary',
+            '.app-body .main .reconciliation-hero',
+            '.app-body .main .reconciliation-card',
+            '.app-body .main .profile-panel',
+            '.app-body .main .profile-panels > *',
+            '.app-body .main .payment-history',
+            '.app-body .main .payment-form',
+            '.app-body .main .order-timeline',
+            '.app-body .main .order-timeline > *',
+            '.app-body .main .studio-customer-panel',
+            '.app-body .main .qris-settings-card',
+            '.app-body .main .qris-preview-panel',
+            '.app-body .main .qris-empty-state',
+            '.app-body .main .empty-state',
+            '.app-body .main .operation-pagination',
+            '.app-body .main .module-kpis > *',
+            '.app-body .main .shift-balance-grid > *',
+            '.app-body .main .detail-grid > *',
+            '.app-body .main .module-split > *',
+            '.app-body .main .stock-grid > *',
+            '.app-body .main .payment-grid > *',
+            '.app-body .main .studio-page-primary',
+            '.app-body .main .module-details',
+            '.app-body .main .notice',
+            '.guest-body .auth-story',
+            '.guest-body .auth-card',
+            '.guest-body .auth-flow li'
+        ].join(',');
+
+        const candidates = Array.from(document.querySelectorAll(selector));
+        const siblingOrder = new Map();
+        const targets = [];
+
+        for (const element of candidates) {
+            /* Do not animate a child again when its containing card already animates. */
+            if (element.closest('[data-motion-state]')) continue;
+            if (!element.getClientRects().length) continue;
+
+            const parent = element.parentElement;
+            const index = siblingOrder.get(parent) || 0;
+            siblingOrder.set(parent, index + 1);
+
+            const baseDelay = Math.min(index, 6) * 46;
+            const childDelay = Number.parseFloat(
+                getComputedStyle(element).getPropertyValue('--motion-child-delay')
+            ) || 0;
+
+            element.dataset.motionState = 'pending';
+            element.style.setProperty('--motion-delay', (baseDelay + childDelay) + 'ms');
+            targets.push(element);
+        }
+
+        if (targets.length) {
+            document.documentElement.classList.add('motion-ready');
+
+            const revealObserver = new IntersectionObserver((entries, observer) => {
+                for (const entry of entries) {
+                    if (!entry.isIntersecting) continue;
+                    entry.target.dataset.motionState = 'visible';
+                    const finishReveal = event => {
+                        if (event.target !== entry.target || event.animationName !== 'laundry-content-enter') return;
+                        /* Release the animation fill so hover/focus transforms work normally afterwards. */
+                        entry.target.dataset.motionState = 'settled';
+                        entry.target.style.removeProperty('--motion-delay');
+                        entry.target.removeEventListener('animationend', finishReveal);
+                    };
+                    entry.target.addEventListener('animationend', finishReveal);
+
+                    /* Draw the dashboard revenue curve only when its panel enters view. */
+                    if (entry.target.matches('.bento-chart')) {
+                        const line = entry.target.querySelector('.chart-line');
+                        const area = entry.target.querySelector('.chart-area');
+
+                        if (line && typeof line.getTotalLength === 'function') {
+                            try {
+                                const length = line.getTotalLength();
+                                line.style.strokeDasharray = String(length);
+                                line.style.strokeDashoffset = String(length);
+                                line.style.transition = 'stroke-dashoffset 1250ms cubic-bezier(.22,1,.36,1)';
+                                requestAnimationFrame(() => requestAnimationFrame(() => {
+                                    line.style.strokeDashoffset = '0';
+                                }));
+                            } catch (error) {
+                                /* SVG measurement is optional; the static chart stays readable. */
+                            }
+                        }
+
+                        if (area) {
+                            area.style.opacity = '0';
+                            area.style.transition = 'opacity 900ms 220ms cubic-bezier(.2,.8,.2,1)';
+                            requestAnimationFrame(() => { area.style.opacity = '1'; });
+                        }
+                    }
+
+                    observer.unobserve(entry.target);
+                }
+            }, {
+                threshold: 0.045,
+                rootMargin: '0px 0px -5% 0px'
+            });
+
+            for (const element of targets) revealObserver.observe(element);
+        }
+    }
+}
+
+/* Sidebar desktop: ikut mengubah lebar kolom grid saat rail membuka.
+   Dengan begitu area kerja bergeser, bukan tertutup oleh sidebar. */
+{
+    const sidebar = document.querySelector('.sidebar.sidebar-desktop');
+    const shell = sidebar?.closest('.app-shell');
+    const desktop = window.matchMedia('(min-width: 1025px)');
+
+    if (sidebar && shell) {
+        const syncSidebarLayout = () => {
+            const expanded = desktop.matches
+                && (sidebar.matches(':hover') || sidebar.contains(document.activeElement));
+
+            shell.classList.toggle('sidebar-expanded', expanded);
+        };
+
+        sidebar.addEventListener('pointerenter', syncSidebarLayout);
+        sidebar.addEventListener('pointerleave', syncSidebarLayout);
+        sidebar.addEventListener('focusin', syncSidebarLayout);
+        sidebar.addEventListener('focusout', () => requestAnimationFrame(syncSidebarLayout));
+        desktop.addEventListener('change', syncSidebarLayout);
+
+        syncSidebarLayout();
+    }
+}
+
 /* ============ Sidebar desktop: expanded / collapsed ============ */
 {
     const root = document.documentElement;
@@ -313,27 +476,30 @@ window.addEventListener('pageshow', () => document.body.classList.remove('is-loa
 {
     const chart = document.querySelector('.bento-area');
     const tip = chart && chart.querySelector('.chart-tip');
-    const svg = chart && chart.querySelector('.bento-area-svg');
+    const plot = chart && chart.querySelector('.chart-plot');
 
-    if (chart && tip && svg) {
+    if (chart && tip && plot) {
         const show = (point) => {
-            const box = svg.getBoundingClientRect();
-            const dot = point.querySelector('.chart-dot');
-            const x = Number(dot.getAttribute('cx'));
-            const y = Number(dot.getAttribute('cy'));
-            const vb = svg.viewBox.baseVal;
+            /* Marker is HTML layered over the SVG, so measure the actual marker
+               against the plot instead of assuming it has SVG cx/cy attributes. */
+            const plotBox = plot.getBoundingClientRect();
+            const pointBox = point.getBoundingClientRect();
+            const px = pointBox.left + (pointBox.width / 2) - plotBox.left;
+            const py = pointBox.top + (pointBox.height / 2) - plotBox.top;
 
             tip.textContent = point.dataset.tip || '';
             tip.hidden = false;
 
-            const px = (x / vb.width) * box.width;
-            const py = (y / vb.height) * box.height;
-            const tw = tip.offsetWidth;
-            /* Jaga tooltip tetap di dalam panel. */
-            const left = Math.min(Math.max(px, tw / 2 + 2), box.width - tw / 2 - 2);
+            const tipWidth = tip.offsetWidth;
+            const tipHeight = tip.offsetHeight;
+            const minCenter = tipWidth / 2 + 8;
+            const maxCenter = Math.max(minCenter, plotBox.width - tipWidth / 2 - 8);
+            const left = Math.min(Math.max(px, minCenter), maxCenter);
+            const placement = py > tipHeight + 24 ? 'above' : 'below';
 
+            tip.dataset.placement = placement;
             tip.style.left = left + 'px';
-            tip.style.top = (py - 10) + 'px';
+            tip.style.top = (placement === 'above' ? Math.max(tipHeight + 10, py - 14) : py + 16) + 'px';
         };
 
         const hide = () => { tip.hidden = true; };

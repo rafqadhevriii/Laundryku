@@ -1,6 +1,6 @@
 @props(['action','start','end','branch','branches'])
-<section class="card"><x-ui.section-header title="Periode & cakupan laporan" description="Terapkan filter untuk memperbarui rincian. Tombol unduh menggunakan filter laporan yang sedang tampil."/>
-<form method="GET" action="{{ $action }}" class="report-filter">
+<section class="card report-filter-panel"><x-ui.section-header class="report-filter-heading" title="Periode & cakupan laporan" description="Atur rentang tanggal dan lokasi untuk memperbarui rincian laporan."/>
+<form method="GET" action="{{ $action }}" class="report-filter-form">
 <x-ui.form-control name="start" label="Dari tanggal" type="date" :value="$start" required/>
 <x-ui.form-control name="end" label="Sampai tanggal" type="date" :value="$end" required/>
 @if(config('features.multi_branch') && $activeBranchId===null)<x-ui.select name="branch_id" label="Cabang laporan"><option value="">Semua cabang</option>@foreach($branches as $b)<option value="{{ $b->id }}" @selected($branch==$b->id)>{{ $b->name }}</option>@endforeach</x-ui.select>

@@ -85,11 +85,11 @@ foreach ($revenueHistory as $d) { if ($d['total'] > $peak) { $peak = $d['total']
   </header>
   @if($maxRevenue>0)
   @php
-   /* Grafik dari data nyata revenueHistory. Skala Y "nice" supaya label rupiah bulat.
-      preserveAspectRatio dilepas agar lingkaran tidak menjadi elips saat diskalakan. */
+   /* Grafik dari revenueHistory. Plot SVG dan layer marker HTML memakai
+      lebar koordinat yang sama agar kurva, titik, sumbu, dan label tetap sejajar. */
    $labels = count($revenueHistory);
-   $w = 520; $hgt = 132;
-   $padL = 46; $padR = 10; $padT = 12; $padB = 6;
+   $w = 520; $hgt = 168;
+   $padL = 46; $padR = 12; $padT = 18; $padB = 22;
 
    $rawMax = max(1, $maxRevenue);
    $step = 10000;
@@ -114,38 +114,57 @@ foreach ($revenueHistory as $d) { if ($d['total'] > $peak) { $peak = $d['total']
                  'day' => $day['day'], 'dayName' => $day['dayName'],
                  'date' => $day['date'], 'total' => $day['total']];
    }
-   $line = implode(' ', array_map(fn($p) => $p['x'].','.$p['y'], $pts));
-   $area = $line.' '.end($pts)['x'].','.($padT + $plotH).' '.$pts[0]['x'].','.($padT + $plotH);
+   /*
+    * Use a cubic Bézier segment between every real data point.
+    * Horizontal handles keep the curve smooth at each point without
+    * overshooting the recorded daily values or changing tooltip positions.
+    */
+   $linePath = '';
+   if (count($pts) > 0) {
+       $linePath = 'M '.$pts[0]['x'].' '.$pts[0]['y'];
+       for ($i = 0; $i < count($pts) - 1; $i++) {
+           $from = $pts[$i];
+           $to = $pts[$i + 1];
+           $handle = ($to['x'] - $from['x']) * 0.36;
+           $linePath .= ' C '
+               .round($from['x'] + $handle, 2).' '.round($from['y'], 2).' '
+               .round($to['x'] - $handle, 2).' '.round($to['y'], 2).' '
+               .$to['x'].' '.$to['y'];
+       }
+   }
+   $lastPoint = $pts[count($pts) - 1];
+   $baseline = $padT + $plotH;
+   $areaPath = $linePath.' L '.$lastPoint['x'].' '.$baseline
+       .' L '.$pts[0]['x'].' '.$baseline.' Z';
    $fmtShort = fn($v) => $v >= 1000000 ? number_format($v/1000000, 1, ',', '.').' jt'
                      : ($v >= 1000 ? number_format($v/1000, 0, ',', '.').' rb' : (string) $v);
   @endphp
   <div class="bento-area" role="group" aria-label="Grafik pendapatan tujuh hari terakhir">
-   {{-- preserveAspectRatio="none": SVG mengisi lebar panel tanpa memusatkan
-        konten di tengah. Sumbu Y tidak ikut melar karena r titik dikoreksi
-        dengan vector-effect dan tinggi SVG tetap. --}}
+   {{-- ViewBox dimulai pada padL dan memakai lebar plot sebenarnya.
+        Marker HTML dan label hari menggunakan persentase pada lebar yang sama. --}}
    <div class="chart-plot">
-   <svg class="bento-area-svg" viewBox="0 0 {{ $w }} {{ $hgt }}" preserveAspectRatio="none" role="img"
+   <svg class="bento-area-svg" viewBox="{{ $padL }} 0 {{ $plotW }} {{ $hgt }}" preserveAspectRatio="none" role="img"
         aria-label="Pendapatan harian tujuh hari terakhir. @foreach($pts as $p){{ $p['date'] }}: Rp {{ number_format($p['total'],0,',','.') }}. @endforeach">
     <defs>
      <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1872C3" stop-opacity="0.38"/>
-      <stop offset="0.6" stop-color="#38B9CF" stop-opacity="0.20"/>
-      <stop offset="1" stop-color="#95DDE2" stop-opacity="0.06"/>
+      <stop offset="0" stop-color="#3B82F6" stop-opacity="0.22"/>
+      <stop offset="0.6" stop-color="#60A5FA" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#BFDBFE" stop-opacity="0.03"/>
      </linearGradient>
      <linearGradient id="chartStroke" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#1872C3"/>
-      <stop offset="1" stop-color="#38B9CF"/>
+      <stop offset="0" stop-color="#2563EB"/>
+      <stop offset="1" stop-color="#38A6DC"/>
      </linearGradient>
     </defs>
     {{-- Gridline saja. Label sumbu Y dirender sebagai HTML agar tidak
          ikut melar horizontal saat preserveAspectRatio="none". --}}
     @foreach($ticks as $tv)
     @php $gy = $padT + $plotH - (($tv / $axisMax) * $plotH); @endphp
-    <line class="chart-grid" x1="0" y1="{{ $gy }}" x2="{{ $w }}" y2="{{ $gy }}"/>
+    <line class="chart-grid" x1="{{ $padL }}" y1="{{ $gy }}" x2="{{ $w - $padR }}" y2="{{ $gy }}"/>
     @endforeach
-    <polygon points="{{ $area }}" fill="url(#chartFill)"/>
-    <polyline points="{{ $line }}" fill="none" stroke="url(#chartStroke)" stroke-width="2"
-              stroke-linejoin="round" stroke-linecap="round"/>
+    <path class="chart-area" d="{{ $areaPath }}" fill="url(#chartFill)"/>
+    <path class="chart-line" d="{{ $linePath }}" fill="none" stroke="url(#chartStroke)"
+          stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
    </svg>
    <div class="chart-yaxis" aria-hidden="true">
     @foreach($ticks as $tv)

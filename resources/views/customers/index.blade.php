@@ -10,7 +10,7 @@
 @section('content')
 <div class="module-stack studio-customers">
  <section class="card studio-customer-panel">
-  <form method="GET" action="{{ route('customers.index') }}" class="module-search">
+  <form method="GET" action="{{ route('customers.index') }}" class="module-search-form">
    <x-ui.form-control name="search" label="Cari pelanggan" :value="request('search')" placeholder="Nama atau nomor telepon"/>
    <div class="form-actions"><x-ui.button icon="search" variant="secondary">Cari</x-ui.button>@if(request()->filled('search'))<x-ui.button variant="ghost" :href="route('customers.index')">Reset</x-ui.button>@endif</div>
   </form>

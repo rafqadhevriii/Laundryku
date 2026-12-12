@@ -28,12 +28,12 @@ Tujuan: memperbaiki kegunaan antarmuka untuk pemilik dan kasir UMKM laundry tanp
 - Responsif desktop/tablet/ponsel; tabel besar boleh scroll horizontal dengan indikator.
 - Loading, success, error, empty state jelas. Hindari menghilangkan data input saat validasi gagal.
 - Animasi hanya transisi 120–200ms untuk hover/fokus, sidebar dan feedback ringan. Hormati prefers-reduced-motion. Jangan memakai animasi yang menghambat transaksi.
-- Hindari chart dekoratif, gambar stok, gradient berlebihan, glassmorphism, dan efek berat.
+- Gunakan glassmorphism secara terukur pada permukaan kerja utama (topbar, panel, dan form), dengan kontras teks kuat dan blur yang tidak berlebihan. Hindari chart dekoratif, gambar stok, efek berat, serta ornamen yang mengganggu transaksi.
 
 ## Batas implementasi
 - Pertahankan Laravel 12, Blade, route, controller, validasi, peran, isolasi usaha/cabang, kalkulasi pembayaran dan shift.
 - Gunakan CSS/JS lokal yang dibundel melalui Vite jika sesuai; pastikan npm run build menghasilkan public/build dan tidak tergantung dev server untuk penggunaan biasa.
-- Jangan menambahkan CDN eksternal sebagai dependensi kritis.
+- Tailwind CDN hanya lapisan utility tambahan sesuai permintaan perubahan visual; stylesheet lokal tetap menjadi sumber utama agar tampilan inti tidak bergantung pada jaringan CDN. Jangan menambahkan CDN eksternal sebagai dependensi kritis.
 - Refactor CSS inline di layout menjadi stylesheet terstruktur; komponen Blade reusable bila praktis.
 - Jangan mengubah schema database, seed data, data nyata, atau aturan bisnis.
 - Gunakan desain orisinal, bukan menyalin tampilan merek lain.
